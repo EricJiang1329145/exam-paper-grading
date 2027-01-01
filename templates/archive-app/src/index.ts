@@ -246,22 +246,22 @@ function parseStoredImages(value: string | null | undefined): ReviewImage[] {
 
 function normalizeImages(value: unknown): ReviewImage[] {
   if (value === null || value === undefined) return [];
-  if (!Array.isArray(value)) throw new HttpError(400, "批改图片格式不正确", "BAD_IMAGES");
-  if (value.length > 30) throw new HttpError(400, "批改图片最多 30 张", "BAD_IMAGES");
+  if (!Array.isArray(value)) throw new HttpError(400, "材料图片格式不正确", "BAD_IMAGES");
+  if (value.length > 30) throw new HttpError(400, "材料图片最多 30 张", "BAD_IMAGES");
   const images: ReviewImage[] = [];
   for (const item of value) {
     const raw = typeof item === "string" ? { src: item, caption: "" } : item;
-    if (!raw || typeof raw !== "object") throw new HttpError(400, "批改图片格式不正确", "BAD_IMAGES");
+    if (!raw || typeof raw !== "object") throw new HttpError(400, "材料图片格式不正确", "BAD_IMAGES");
     const src = typeof (raw as { src?: unknown }).src === "string" ? (raw as { src: string }).src.trim() : "";
     const caption = typeof (raw as { caption?: unknown }).caption === "string" ? (raw as { caption: string }).caption.trim() : "";
-    if (!src) throw new HttpError(400, "批改图片缺少地址", "BAD_IMAGES");
-    if (src.length > 500) throw new HttpError(400, "批改图片地址过长", "BAD_IMAGES");
+    if (!src) throw new HttpError(400, "材料图片缺少地址", "BAD_IMAGES");
+    if (src.length > 500) throw new HttpError(400, "材料图片地址过长", "BAD_IMAGES");
     if (caption.length > 120) throw new HttpError(400, "图片说明不能超过 120 个字符", "BAD_IMAGES");
     if (src.includes("..") || src.includes("\\") || src.includes('"') || src.includes("'")) {
-      throw new HttpError(400, "批改图片地址不合法", "BAD_IMAGES");
+      throw new HttpError(400, "材料图片地址不合法", "BAD_IMAGES");
     }
     if (!src.startsWith("/uploads/") && !/^https:\/\//i.test(src)) {
-      throw new HttpError(400, "批改图片必须放在 /uploads/ 下，或使用 https 图片地址", "BAD_IMAGES");
+      throw new HttpError(400, "材料图片必须放在 /uploads/ 下，或使用 https 图片地址", "BAD_IMAGES");
     }
     images.push({ src, caption });
   }

@@ -4,10 +4,11 @@
 
 - 首页：归档统计、最近复盘、学科分布
 - 全部复盘：搜索、按科目 / 类型筛选、排序
-- 复盘详情：Markdown 渲染、自动目录、打印样式、**批改原卷/答题卡图片画廊（缩略图 + 灯箱大图）**
+- 复盘详情：Markdown 渲染、自动目录、打印样式、**复盘材料图片画廊（作业原页 / 试卷 / 答题卡 / 过程稿 / 草稿；缩略图 + 灯箱，支持放大/拖动/双指缩放）**；作业类标题自动显示为“作业原页与批注”
 - 管理：可选访问口令；登录后在线新增 / 编辑 / 删除，或从 `.md`/`.json` 导入
 - 数据存储：本地 D1（SQLite）；不设口令时本地站点公开只读
-- **只读分享版**：一条命令把全部复盘打包成可离线双击打开的单文件 HTML（画廊图片自动内嵌）
+- **只读分享版**：一条命令把全部复盘打包成可离线双击打开的单文件 HTML（材料图片自动内嵌）
+- 普通作业同样适配：无分数、无满分、无用时、无材料图都可以保存；无分数不参与均分，无图不显示画廊
 
 > 这份模板不包含任何个人考试数据。要加入内容，请用导入脚本或进入管理页新增。
 
@@ -29,7 +30,7 @@ npx wrangler dev --port 8787
 node scripts/import-review.mjs --file item.json --password "访问口令" --images-dir ./批注图片
 ```
 
-字段说明见 skill 的 `references/content-format.md`。`--images-dir` 会把文件夹里的批改图按文件名排序复制到 `public/uploads/review-<id>/`，自动生成详情页画廊；也可以之后在 `/admin` 的“批改图片”文本框中编辑。日常作业没有分数时，`score` / `full_score` 可以留空。
+字段说明见 skill 的 `references/content-format.md`。`--images-dir` 会把文件夹里的材料图按文件名排序复制到 `public/uploads/review-<id>/`，自动生成详情页画廊；也可以之后在 `/admin` 的“复盘材料图片”文本框中编辑。日常作业没有分数时，`score` / `full_score` 可以留空；没有用时或材料图也都可以留空。可导入 `templates/example-homework.json` 测试无分数作业。
 
 ### 开启在线管理
 
@@ -54,7 +55,7 @@ node scripts/export-share.mjs --password "访问口令" --out share
 - 单个 HTML 文件，CSS / JS / 全部复盘数据内联，**不依赖网络，可离线双击打开**；
 - 保留首页、全部复盘、搜索筛选、每份复盘完整 Markdown 正文、目录、打印样式；
 - 移除管理入口、编辑删除按钮；静态数据只读，任何写 API 都返回 `READ_ONLY`；
-- 画廊图片会内嵌为 data URL，单发 `share/index.html` 也能离线看图；正文若还引用 `public/uploads/` 图片，导出会复制 `share/uploads/`，此时请把整个 `share/` 文件夹一起发送。
+- 材料画廊图片会内嵌为 data URL，单发 `share/index.html` 也能离线看图；正文若还引用 `public/uploads/` 图片，导出会复制 `share/uploads/`，此时请把整个 `share/` 文件夹一起发送。
 
 每次更新本地库后重新运行导出即可刷新分享版。
 
@@ -91,7 +92,7 @@ study-review-archive/
 │   ├── favicon.svg
 │   ├── _headers                 # CSP / 安全响应头 / noindex
 │   ├── vendor/                  # marked + DOMPurify（本地化）
-│   └── uploads/                 # 批改图片画廊与正文图片（review-<id>/...）
+│   └── uploads/                 # 复盘材料图片画廊与正文图片（review-<id>/...）
 ├── scripts/
 │   ├── import-review.mjs        # 导入/更新 JSON
 │   └── export-share.mjs         # 导出只读单文件分享版

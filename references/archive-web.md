@@ -1,6 +1,6 @@
 # 本地复盘网页与只读分享版
 
-内置应用：`templates/archive-app/`。它是“复盘集”：Cloudflare Worker + D1 + 原生 SPA，无前端构建步骤；适合全学科考试、周测、周末作业、日常作业、专题训练。详情页支持批改原卷/答题卡图片画廊（缩略图 + 灯箱）。
+内置应用：`templates/archive-app/`。它是“复盘集”：Cloudflare Worker + D1 + 原生 SPA，无前端构建步骤；适合全学科考试、周测、周末作业、日常作业、专题训练。详情页支持复盘材料图片画廊（作业原页 / 试卷 / 答题卡 / 过程稿 / 草稿，按类型自适应标题；缩略图 + 灯箱，支持放大/缩小/重置/原图、拖动与双指缩放）。
 
 ## 1. 复制并启动
 
@@ -41,20 +41,20 @@ node scripts/import-review.mjs --file item.json --id 3 --password "访问口令"
 | `duration_min` | 否 | 用时（分钟），可空；非限时作业可留空 |
 | `summary` | 否 | 卡片摘要，≤2000 字符 |
 | `tags` | 否 | 字符串数组或逗号分隔字符串，≤20 个 |
-| `images` | 否 | 批改原卷图片数组，元素 `{src, caption}`；`src` 以 `/uploads/` 开头或 https，最多 30 张 |
+| `images` | 否 | 复盘材料图片数组（作业原页/试卷/答题卡/过程稿/草稿批注等），元素 `{src, caption}`；`src` 以 `/uploads/` 开头或 https，最多 30 张 |
 | `content_md` | 否 | 完整 Markdown 正文，≤500000 字符 |
 
-网页对没有分数的作业显示“未填分”，不会强行算得分率；首页“平均得分率”只统计同时有得分和满分的记录。
+网页对没有分数的作业显示“未填分”，不会强行算得分率；首页“平均得分率”只统计同时有得分和满分的记录。`paper_type` 为作业/练习/训练类时，画廊标题自适应为“作业原页与批注”，不会强行叫“答题卡”。
 
-### 用 `--images-dir` 建立批改图片画廊
+### 用 `--images-dir` 建立复盘材料画廊
 
-把批改版 PNG/JPEG 按文件名排序（建议 `01-...jpg`、`02-...jpg`）放在同一文件夹：
+把批改版页、作业原页、过程稿或草稿批注图按文件名排序（建议 `01-...jpg`、`02-...jpg`）放在同一文件夹：
 
 ```bash
 node scripts/import-review.mjs --file item.json --password "访问口令" --images-dir ./批注图片
 ```
 
-脚本会把图片复制到 `public/uploads/review-<id>/`，并把 `images` 字段保存到 D1；文件名会作为默认图注（去掉开头序号）。导入/更新后，详情页显示“批改原卷”画廊，点击放大、左右切换、Esc 关闭。管理后台的“批改图片”文本框也可以逐行填写 `地址 | 说明` 来增删或改图注。
+脚本会把图片复制到 `public/uploads/review-<id>/`，并把 `images` 字段保存到 D1；文件名会作为默认图注（去掉开头序号）。导入/更新后，详情页按类型显示画廊（作业类“作业原页与批注”、考试类“批改原卷与草稿”、其他“原始材料与批注”），点击放大、左右切换、Esc 关闭，灯箱内支持缩放/重置/原图与拖动、双指缩放。管理后台的“复盘材料图片”文本框也可以逐行填写 `地址 | 说明` 来增删或改图注。草稿/过程页即使不进入批改版 PDF，也可以做批注版后挂到网页画廊。
 
 ## 3. 导出只读分享版（核心）
 
@@ -68,7 +68,7 @@ node scripts/export-share.mjs --password "访问口令" --out share
 
 输出 `share/index.html` 是**单文件、自包含、只读、可离线双击打开**的完整版本：
 
-- 全部复盘卡片、筛选搜索、每份复盘完整 Markdown 正文、目录、打印样式、**批改图片画廊**；
+- 全部复盘卡片、筛选搜索、每份复盘完整 Markdown 正文、目录、打印样式、**材料图片画廊（含草稿批注）**；
 - 数据全部内联，Markdown 渲染库与画廊图片也内联（data URL），不依赖网络或本地服务器；
 - 没有管理入口，没有写接口；即使打开 DevTools 调用写 API 也会得到 `READ_ONLY`；
 - 因为使用经典脚本（esbuild 打成 IIFE），用 `file://` 双击打开也不受 ES Module CORS 限制。
@@ -77,12 +77,23 @@ node scripts/export-share.mjs --password "访问口令" --out share
 
 ### 图片/附件
 
-- **批改图片画廊**：存在 `images` 字段中的 `/uploads/...` 图片，导出时会被下载并转成 data URL 内嵌到 `share/index.html`。因此单发 `index.html` 也能离线看到画廊。
+- **材料图片画廊**：存在 `images` 字段中的 `/uploads/...` 图片，导出时会被下载并转成 data URL 内嵌到 `share/index.html`。因此单发 `index.html` 也能离线看到画廊。
 - **正文图片**：把图片放在 `public/uploads/`，正文写 `![说明](./uploads/图.png)` 或 `/uploads/图.png`；导出脚本会复制 `public/uploads/` 并规范成 `./uploads/`。此类图片仍需把整个 `share/` 文件夹一起发送。
 
-### 可选：真的部署到 Cloudflare Workers
+### 可选：把只读分享版发布到 Cloudflare Pages
 
-本地版与分享版都不需要 Cloudflare 账号。如果以后想公网访问，再按模板 `README.md` 的部署步骤操作。当前用户的选择是：**本地网页应用 + 只读打包分享，不部署公网**。
+只想让别人在线看复盘时，优先发布**只读分享版**，不必先搭 Workers + D1 动态版。
+
+```bash
+npm run share -- --out share
+npx wrangler login
+npx wrangler pages project create <project-name> --production-branch main
+npx wrangler pages deploy share --project-name <project-name> --branch main --commit-dirty=true
+```
+
+- 首次部署后地址形如 `https://<project-name>.pages.dev`；以后只需重新 `share` 再 `pages deploy`。
+- `share/index.html` 已内联全部数据、Markdown 和材料图片，所以 Pages 上不需要 D1、不需要 Worker 环境变量。
+- 动态可写版（Workers + D1 + 管理后台）仍是可选方案；只有需要多端在线编辑时才部署，参见模板 `README.md`。
 
 ## 4. 测试与排错
 
@@ -92,7 +103,7 @@ npm run db:local
 npm run share -- --out /tmp/share-check
 ```
 
-- `share/index.html` 生成后，用浏览器打开：应该能看到所有复盘、可搜索、可打开详情、无“管理”入口。
+- `share/index.html` 生成后，用浏览器打开：应该能看到所有复盘、可搜索、可打开详情、无“管理”入口；用一份无分数、无材料图的日常作业和一份带草稿图的试卷测试画廊标题自适应与空值展示。
 - 如导出时提示“复盘库是空的”，先导入一份，或加 `--allow-empty` 调试空页面。
 - 如导入报 403 READ_ONLY：本地没有设置 `ACCESS_PASSWORD`，写接口被关闭；先配置 `.dev.vars` 并重启 dev，再带 `--password` 导入。
 - `wrangler` 固定在 `4.61.1`：当前模板开发环境 Node 22.15 不满足最新 wrangler 的 Node ≥22.19 要求；升级 Node 后可再升级 wrangler。

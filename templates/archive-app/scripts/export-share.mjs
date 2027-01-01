@@ -11,7 +11,7 @@
  * - 设了口令时用 --password 登录后导出；口令不会写入分享文件。
  * - 分享版包含：全部复盘列表、每份完整 Markdown 正文、筛选搜索、目录、打印样式。
  * - 分享版没有任何写接口：管理入口隐藏，所有写操作返回 READ_ONLY。
- * - 批改图片画廊（images 字段）会内嵌为 data URL，单文件即可显示。
+ * - 材料图片画廊（images 字段）会内嵌为 data URL，单文件即可显示。
  * - Markdown 里如果引用 `./uploads/...` 或 `/uploads/...`，导出时会把 public/uploads/ 一起复制进 share/uploads/。
  */
 import fs from "node:fs";
@@ -157,7 +157,7 @@ async function main() {
     .replace(/<link rel="stylesheet"[^>]*>/, `<style>\n${css}\n</style>`)
     .replace(
       /<script type="module" src="(?:\.\/|\/)app\.js"><\/script>/,
-      `<script>\nwindow.__ARCHIVE_STATIC__ = true;\nwindow.__ARCHIVE_DATA__ = ${safeData};\n</script>\n    <script>\n${js.replace(/<\/script/gi, "<\\/script")}\n</script>`,
+      () => `<script>\nwindow.__ARCHIVE_STATIC__ = true;\nwindow.__ARCHIVE_DATA__ = ${safeData};\n</script>\n    <script>\n${js.replace(/<\/script/gi, "<\\/script")}\n</script>`,
     );
   if (!html.includes("window.__ARCHIVE_STATIC__")) throw new Error("生成分享版失败：未能注入静态数据脚本。");
   fs.writeFileSync(path.join(outDir, "index.html"), html, "utf8");
@@ -177,7 +177,7 @@ async function main() {
       "2. 这是完整的只读版本：包含全部复盘、成绩/用时/标签、每份复盘的全部正文。",
       "3. 没有管理入口，也不能修改任何内容。",
       `4. 导出时间：${new Date().toLocaleString("zh-CN")}`,
-      "5. 批改图片画廊已内嵌在 index.html 里；如果正文 Markdown 里还有图片，请把整个分享文件夹一起发给对方。",
+      "5. 材料图片画廊已内嵌在 index.html 里；如果正文 Markdown 里还有图片，请把整个分享文件夹一起发给对方。",
       "",
       "重新导出：在本地复盘库里运行 node scripts/export-share.mjs --out share",
     ].join("\n"),

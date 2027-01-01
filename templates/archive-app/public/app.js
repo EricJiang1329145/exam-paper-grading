@@ -381,9 +381,9 @@ function renderHome() {
         })
         .join("")
     : `<div class="empty-state">
-        <div class="empty-mark">卷</div>
+        <div class="empty-mark">复</div>
         <h2>档案还是空的</h2>
-        <p>保存第一份周测、周末作业或考试复盘，这里就会开始记录你的进步。</p>
+        <p>保存第一份周测、周末作业、日常作业或考试复盘，这里就会开始记录你的进步。</p>
         <a class="btn btn-primary" href="/admin" data-link>去添加第一份</a>
       </div>`;
 
@@ -406,11 +406,11 @@ function renderHome() {
 
   app.innerHTML = `
     <section class="hero">
-      <p class="eyebrow">Paper Review Archive</p>
+      <p class="eyebrow">Study Review Archive</p>
       <h1>把每一次<em>复盘</em>，<br />变成下一次的底气。</h1>
-      <p class="hero-lead">这里收着你的周测、周末作业和每一场考试。分数会过去，但错题、时间分配和心态留下的经验，可以一直用。</p>
+      <p class="hero-lead">这里收着你的周测、周末作业、日常作业和每一场考试。分数会过去，但错题、时间分配和心态留下的经验，可以一直用。</p>
       <div class="hero-actions">${heroActions}</div>
-      <div class="hero-facts"><span>估分与错题</span><span>时间线复盘</span><span>可打印归档</span><span>持续补充</span></div>
+      <div class="hero-facts"><span>完成度与错题</span><span>时间线复盘</span><span>可打印归档</span><span>持续补充</span></div>
     </section>
 
     <section class="stats-grid" aria-label="档案统计">
@@ -509,7 +509,7 @@ function paperCard(review) {
           <span class="chip chip-subject">${escapeHtml(review.subject)}</span>
           <span class="chip chip-type">${escapeHtml(review.paper_type)}</span>
           <span class="paper-card-date">${escapeHtml(formatDate(review.date))}</span>
-          ${imageCount ? `<span class="chip chip-images">批改图 ${imageCount}</span>` : ""}
+          ${imageCount ? `<span class="chip chip-images">材料图 ${imageCount}</span>` : ""}
         </div>
       </div>
       ${scoreRing(review, "small")}
@@ -538,8 +538,8 @@ function renderPapers(params) {
   const reviews = state.reviews;
   if (!reviews.length) {
     app.innerHTML = `
-      <div class="page-head"><div><p class="eyebrow">All Reviews</p><h1>全部复盘</h1><p>周测、周末作业、月考、期中期末，都收在这里。</p></div></div>
-      <div class="empty-state"><div class="empty-mark">卷</div><h2>还没有归档</h2><p>先添加一份复盘，档案就会从这一页开始生长。</p><a class="btn btn-primary" href="/admin" data-link>去添加复盘</a></div>`;
+      <div class="page-head"><div><p class="eyebrow">All Reviews</p><h1>全部复盘</h1><p>周测、周末作业、日常作业、月考、期中期末，都收在这里。</p></div></div>
+      <div class="empty-state"><div class="empty-mark">复</div><h2>还没有归档</h2><p>先添加一份复盘，档案就会从这一页开始生长。</p><a class="btn btn-primary" href="/admin" data-link>去添加复盘</a></div>`;
     return;
   }
 
@@ -563,7 +563,7 @@ function renderPapers(params) {
       <div>
         <p class="eyebrow">All Reviews</p>
         <h1>全部复盘</h1>
-        <p>周测、周末作业、月考、期中期末，都收在这里。按科目、类型或关键词找一份看看。</p>
+        <p>周测、周末作业、日常作业、月考、期中期末，都收在这里。按科目、类型或关键词找一份看看。</p>
       </div>
     </div>
 
@@ -686,21 +686,47 @@ async function renderReview(route, token) {
 }
 
 
+function materialCopy(review) {
+  const type = String(review.paper_type || "");
+  const isExam = /周测|月考|期中|期末|考试|模拟|联考|测评/.test(type);
+  const isHomework = /作业|练习|任务|项目|实践|训练/.test(type) && !isExam;
+  if (isHomework) {
+    return {
+      eyebrow: "Homework &amp; Process",
+      title: "作业原页与批注",
+      desc: "批改后的作业、过程稿与草稿截图，点击可放大查看；支持拖动、滚轮/双指缩放。",
+    };
+  }
+  if (isExam) {
+    return {
+      eyebrow: "Marked Papers &amp; Scratch",
+      title: "批改原卷与草稿",
+      desc: "批改后的试卷、答题卡与草稿截图，点击可放大查看；支持拖动、滚轮/双指缩放。",
+    };
+  }
+  return {
+    eyebrow: "Source Materials",
+    title: "原始材料与批注",
+    desc: "批改后的作业、试卷、过程稿与草稿截图，点击可放大查看；支持拖动、滚轮/双指缩放。",
+  };
+}
+
 function galleryHtml(review) {
   const images = Array.isArray(review.images) ? review.images : [];
   if (!images.length) return "";
-  return `<section class="gallery-card" aria-label="批改图片">
+  const copy = materialCopy(review);
+  return `<section class="gallery-card" aria-label="${escapeAttr(copy.title)}图片">
     <div class="gallery-head">
       <div>
-        <p class="eyebrow">Marked Papers</p>
-        <h2>批改原卷</h2>
-        <p>批改后的试卷与答题卡截图，点击可放大查看。</p>
+        <p class="eyebrow">${copy.eyebrow}</p>
+        <h2>${copy.title}</h2>
+        <p>${copy.desc}</p>
       </div>
       <span class="gallery-count">${images.length} 张</span>
     </div>
     <div class="gallery-grid">
       ${images.map((image, index) => {
-        const caption = image.caption || `批改图片 ${index + 1}`;
+        const caption = image.caption || `材料图 ${index + 1}`;
         return `<button type="button" class="gallery-item" data-gallery-index="${index}" aria-label="查看大图：${escapeAttr(caption)}">
           <img src="${escapeAttr(image.src)}" alt="${escapeAttr(caption)}" loading="lazy" decoding="async" />
           <span class="gallery-caption"><span class="gallery-num">${pad(index + 1)}</span><span>${escapeHtml(caption)}</span></span>
@@ -719,41 +745,231 @@ function bindGallery(review) {
   const closeBtn = document.getElementById("lightboxClose");
   const prevBtn = document.getElementById("lightboxPrev");
   const nextBtn = document.getElementById("lightboxNext");
+  const prevTool = document.getElementById("lightboxPrevTool");
+  const nextTool = document.getElementById("lightboxNextTool");
+  const zoomInBtn = document.getElementById("lightboxZoomIn");
+  const zoomOutBtn = document.getElementById("lightboxZoomOut");
+  const resetBtn = document.getElementById("lightboxReset");
+  const originalBtn = document.getElementById("lightboxOriginal");
+  const zoomLabel = document.getElementById("lightboxZoomLabel");
+  const stage = document.getElementById("lightboxStage");
+  if (!stage) return;
+  const MIN_SCALE = 1;
+  const MAX_SCALE = 5;
+  const STEP = 1.6;
   let current = 0;
+  let scale = 1;
+  let tx = 0;
+  let ty = 0;
+  let dragStart = null;
+  let pinchStart = null;
+  let moved = false;
+  let tapCandidate = false;
+  const pointers = new Map();
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  const stageCenter = () => {
+    const rect = stage.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  };
+  const clampPan = () => {
+    const maxX = Math.max(0, (imageEl.clientWidth * scale - stage.clientWidth) / 2);
+    const maxY = Math.max(0, (imageEl.clientHeight * scale - stage.clientHeight) / 2);
+    tx = clamp(tx, -maxX, maxX);
+    ty = clamp(ty, -maxY, maxY);
+  };
+  const applyTransform = () => {
+    if (scale <= 1.001) {
+      scale = 1;
+      tx = 0;
+      ty = 0;
+    }
+    clampPan();
+    imageEl.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${scale})`;
+    zoomLabel.textContent = `${Math.round(scale * 100)}%`;
+    stage.classList.toggle("is-zoomed", scale > 1.001);
+    zoomOutBtn.disabled = scale <= 1.001;
+    resetBtn.disabled = scale <= 1.001;
+  };
+  const resetZoom = () => {
+    scale = 1;
+    tx = 0;
+    ty = 0;
+    pointers.clear();
+    dragStart = null;
+    pinchStart = null;
+    moved = false;
+    stage.classList.remove("is-dragging", "is-pinching");
+    applyTransform();
+  };
+  const zoomAt = (nextScale, clientX, clientY) => {
+    const next = clamp(nextScale, MIN_SCALE, MAX_SCALE);
+    if (Math.abs(next - scale) < 0.001) return;
+    const center = stageCenter();
+    const x = (clientX ?? center.x) - center.x;
+    const y = (clientY ?? center.y) - center.y;
+    const ratio = next / scale;
+    tx = x - (x - tx) * ratio;
+    ty = y - (y - ty) * ratio;
+    scale = next;
+    if (scale <= 1.001) {
+      scale = 1;
+      tx = 0;
+      ty = 0;
+    }
+    applyTransform();
+  };
+  const toggleZoom = (clientX, clientY) => {
+    if (scale > 1.001) resetZoom();
+    else zoomAt(2.4, clientX, clientY);
+  };
+  const openOriginal = () => {
+    const src = imageEl.src;
+    if (!src) return;
+    const win = window.open("", "_blank");
+    fetch(src)
+      .then((response) => response.blob())
+      .then((blob) => {
+        const url = URL.createObjectURL(blob);
+        if (win) win.location.href = url;
+        setTimeout(() => URL.revokeObjectURL(url), 120000);
+      })
+      .catch(() => {
+        if (win) win.location.href = src;
+      });
+  };
   const show = (index) => {
     current = (index + images.length) % images.length;
     const image = images[current];
-    const caption = image.caption || `批改图片 ${current + 1}`;
+    const caption = image.caption || `材料图 ${current + 1}`;
+    const wasOpen = !lightbox.hidden;
     imageEl.src = image.src;
     imageEl.alt = caption;
     captionEl.textContent = `${current + 1} / ${images.length} · ${caption}`;
     lightbox.hidden = false;
     document.body.classList.add("lightbox-open");
+    resetZoom();
+    if (!wasOpen) {
+      document.addEventListener("keydown", onKeyDown);
+      window.addEventListener("resize", applyTransform);
+    }
   };
   const close = () => {
     lightbox.hidden = true;
     imageEl.removeAttribute("src");
     document.body.classList.remove("lightbox-open");
+    resetZoom();
     document.removeEventListener("keydown", onKeyDown);
+    window.removeEventListener("resize", applyTransform);
   };
   const onKeyDown = (event) => {
     if (lightbox.hidden) return;
     if (event.key === "Escape") close();
     else if (event.key === "ArrowLeft") show(current - 1);
     else if (event.key === "ArrowRight") show(current + 1);
+    else if (event.key === "+" || event.key === "=") zoomAt(scale * STEP);
+    else if (event.key === "-" || event.key === "_") zoomAt(scale / STEP);
+    else if (event.key === "0") resetZoom();
   };
   document.querySelectorAll(".gallery-item").forEach((button) => {
-    button.addEventListener("click", () => {
-      show(Number(button.dataset.galleryIndex) || 0);
-      document.addEventListener("keydown", onKeyDown);
-    });
+    button.addEventListener("click", () => show(Number(button.dataset.galleryIndex) || 0));
   });
   closeBtn?.addEventListener("click", close);
   prevBtn?.addEventListener("click", () => show(current - 1));
   nextBtn?.addEventListener("click", () => show(current + 1));
+  prevTool?.addEventListener("click", () => show(current - 1));
+  nextTool?.addEventListener("click", () => show(current + 1));
+  zoomInBtn?.addEventListener("click", () => zoomAt(scale * STEP));
+  zoomOutBtn?.addEventListener("click", () => zoomAt(scale / STEP));
+  resetBtn?.addEventListener("click", resetZoom);
+  originalBtn?.addEventListener("click", openOriginal);
   lightbox.addEventListener("click", (event) => {
     if (event.target === lightbox) close();
   });
+  // 轻点图片切换放大/还原；拖动查看局部；滚轮和双指按指针位置缩放。
+  stage.addEventListener("wheel", (event) => {
+    if (lightbox.hidden) return;
+    event.preventDefault();
+    const factor = Math.exp(-event.deltaY * 0.0018);
+    zoomAt(scale * factor, event.clientX, event.clientY);
+  }, { passive: false });
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const midpoint = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  stage.addEventListener("pointerdown", (event) => {
+    if (lightbox.hidden) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    moved = false;
+    if (pointers.size === 1) tapCandidate = event.target === imageEl || imageEl.contains(event.target);
+    try { stage.setPointerCapture(event.pointerId); } catch (error) { /* ignore */ }
+    if (pointers.size === 1) {
+      dragStart = { x: event.clientX, y: event.clientY, tx, ty };
+      if (scale > 1.001) stage.classList.add("is-dragging");
+    } else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const center = stageCenter();
+      pinchStart = {
+        dist: distance(a, b),
+        scale,
+        tx,
+        ty,
+        centerX: center.x,
+        centerY: center.y,
+        mid: midpoint(a, b),
+      };
+      dragStart = null;
+      stage.classList.add("is-pinching");
+    }
+  });
+  stage.addEventListener("pointermove", (event) => {
+    if (!pointers.has(event.pointerId)) return;
+    if (event.pointerType === "mouse" && event.buttons === 0) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.size >= 2 && pinchStart) {
+      const [a, b] = [...pointers.values()];
+      const nextScale = clamp(pinchStart.scale * (distance(a, b) / Math.max(1, pinchStart.dist)), MIN_SCALE, MAX_SCALE);
+      const mid = midpoint(a, b);
+      const px = (pinchStart.mid.x - pinchStart.centerX - pinchStart.tx) / pinchStart.scale;
+      const py = (pinchStart.mid.y - pinchStart.centerY - pinchStart.ty) / pinchStart.scale;
+      scale = nextScale;
+      tx = (mid.x - pinchStart.centerX) - px * scale;
+      ty = (mid.y - pinchStart.centerY) - py * scale;
+      applyTransform();
+      moved = true;
+    } else if (dragStart && scale > 1.001) {
+      const dx = event.clientX - dragStart.x;
+      const dy = event.clientY - dragStart.y;
+      if (Math.hypot(dx, dy) > 3) moved = true;
+      tx = dragStart.tx + dx;
+      ty = dragStart.ty + dy;
+      applyTransform();
+    } else if (dragStart) {
+      if (Math.hypot(event.clientX - dragStart.x, event.clientY - dragStart.y) > 6) moved = true;
+    }
+  });
+  const endPointer = (event) => {
+    pointers.delete(event.pointerId);
+    if (pointers.size < 2) {
+      pinchStart = null;
+      stage.classList.remove("is-pinching");
+    }
+    if (pointers.size === 0) {
+      dragStart = null;
+      stage.classList.remove("is-dragging");
+      const shouldToggle = tapCandidate && !moved && event.type === "pointerup";
+      tapCandidate = false;
+      if (shouldToggle) toggleZoom(event.clientX, event.clientY);
+      if (moved) setTimeout(() => { moved = false; }, 80);
+    } else if (pointers.size === 1) {
+      const [point] = [...pointers.values()];
+      dragStart = { x: point.x, y: point.y, tx, ty };
+    }
+  };
+  stage.addEventListener("pointerup", endPointer);
+  stage.addEventListener("pointercancel", endPointer);
+  stage.addEventListener("pointerleave", (event) => {
+    if (event.pointerType === "mouse" && pointers.has(event.pointerId)) endPointer(event);
+  });
+  imageEl.addEventListener("dragstart", (event) => event.preventDefault());
 }
 
 function paintDetail(review) {
@@ -762,7 +978,7 @@ function paintDetail(review) {
   const tags = (review.tags || []).map((tag) => `<span class="chip chip-tag">#${escapeHtml(tag)}</span>`).join("");
   const imageCount = Array.isArray(review.images) ? review.images.length : 0;
   const facts = [
-    imageCount ? `<span class="fact-pill">批改图 <strong>${imageCount} 张</strong></span>` : "",
+    imageCount ? `<span class="fact-pill">材料图 <strong>${imageCount} 张</strong></span>` : "",
     duration ? `<span class="fact-pill">用时 <strong>${escapeHtml(duration)}</strong></span>` : "",
     updated ? `<span class="fact-pill">更新于 <strong>${escapeHtml(updated)}</strong></span>` : "",
     `<span class="fact-pill">编号 <strong>#${review.id}</strong></span>`,
@@ -787,7 +1003,7 @@ function paintDetail(review) {
       </div>
       <div class="detail-score-box">
         ${scoreRing(review, "large")}
-        <span class="score-caption">${review.score === null ? "未填写分数" : `估分 ${escapeHtml(scoreText(review))}`}</span>
+        <span class="score-caption">${review.score === null ? "未填写分数" : `分数 ${escapeHtml(scoreText(review))}`}</span>
       </div>
     </header>
     ${galleryHtml(review)}
@@ -795,12 +1011,23 @@ function paintDetail(review) {
       <article class="prose-card"><div id="prose" class="prose"></div></article>
       <aside class="toc" id="toc" aria-label="本页目录"></aside>
     </div>
-    <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="批改图片预览">
+    <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="复盘材料预览">
       <button type="button" class="lightbox-close" id="lightboxClose" aria-label="关闭预览">×</button>
       <button type="button" class="lightbox-nav prev" id="lightboxPrev" aria-label="上一张">‹</button>
       <figure class="lightbox-figure">
-        <img id="lightboxImg" alt="" />
+        <div class="lightbox-stage" id="lightboxStage" title="点击图片放大；放大后可拖动，滚轮或双指缩放">
+          <img id="lightboxImg" alt="" draggable="false" />
+        </div>
         <figcaption class="lightbox-caption" id="lightboxCaption"></figcaption>
+        <div class="lightbox-toolbar" role="toolbar" aria-label="图片查看工具">
+          <button type="button" class="lightbox-tool" id="lightboxPrevTool" aria-label="上一张">‹</button>
+          <button type="button" class="lightbox-tool" id="lightboxZoomOut" aria-label="缩小">−</button>
+          <span class="lightbox-zoom" id="lightboxZoomLabel" aria-live="polite">100%</span>
+          <button type="button" class="lightbox-tool" id="lightboxZoomIn" aria-label="放大">＋</button>
+          <button type="button" class="lightbox-tool" id="lightboxReset" aria-label="还原大小">重置</button>
+          <button type="button" class="lightbox-tool" id="lightboxNextTool" aria-label="下一张">›</button>
+          <button type="button" class="lightbox-tool" id="lightboxOriginal" aria-label="在新窗口打开原图">原图 ↗</button>
+        </div>
       </figure>
       <button type="button" class="lightbox-nav next" id="lightboxNext" aria-label="下一张">›</button>
     </div>`;
@@ -892,7 +1119,7 @@ function reviewFormHtml(editing) {
       <div class="form-grid">
         <div class="span-2">
           <label for="f-title">标题 <span class="req">*</span></label>
-          <input id="f-title" class="input" maxlength="200" required placeholder="例如：数学周测：解析几何专项" value="${value("title")}" />
+          <input id="f-title" class="input" maxlength="200" required placeholder="例如：数学周测：解析几何专项 / 周末作业：函数与导数" value="${value("title")}" />
         </div>
         <div>
           <label for="f-subject">科目 <span class="req">*</span></label>
@@ -900,7 +1127,7 @@ function reviewFormHtml(editing) {
         </div>
         <div>
           <label for="f-type">类型 <span class="req">*</span></label>
-          <input id="f-type" class="input" list="typeOptions" maxlength="50" required placeholder="周测" value="${value("paper_type")}" />
+          <input id="f-type" class="input" list="typeOptions" maxlength="50" required placeholder="周末作业 / 周测 / 日常作业" value="${value("paper_type")}" />
         </div>
         <div>
           <label for="f-date">日期 <span class="req">*</span></label>
@@ -908,7 +1135,7 @@ function reviewFormHtml(editing) {
         </div>
         <div>
           <label for="f-duration">用时（分钟，可留空）</label>
-          <input id="f-duration" class="input" type="number" min="0" max="600" step="1" placeholder="例如 120" value="${numberValue("duration_min")}" />
+          <input id="f-duration" class="input" type="number" min="0" max="1440" step="1" placeholder="例如 60" value="${numberValue("duration_min")}" />
         </div>
         <div>
           <label for="f-score">得分（可留空）</label>
@@ -919,9 +1146,12 @@ function reviewFormHtml(editing) {
           <input id="f-full" class="input" type="number" min="0.5" max="1000" step="0.5" placeholder="例如 150" value="${numberValue("full_score")}" />
         </div>
         <div class="span-2">
+          <p class="hint">没有分数的日常作业可以留空得分与满分；可用摘要或正文写完成度、正确率、订正情况。只填得分不填满分时按“分数”显示，不计算得分率。</p>
+        </div>
+        <div class="span-2">
           <label for="f-summary">一句话摘要</label>
-          <textarea id="f-summary" class="textarea textarea-summary" maxlength="2000" placeholder="估分、最可惜的丢分、最大的问题……">${escapeHtml(editing?.summary ?? "")}</textarea>
-          <p class="hint">显示在卡片上，建议写清楚估分和这次最大的问题。</p>
+          <textarea id="f-summary" class="textarea textarea-summary" maxlength="2000" placeholder="完成度、最可惜的丢分、最大的问题……">${escapeHtml(editing?.summary ?? "")}</textarea>
+          <p class="hint">显示在卡片上，建议写清楚完成情况 / 估分和这次最大的问题。</p>
         </div>
         <div class="span-2">
           <label for="f-tags">标签</label>
@@ -929,16 +1159,16 @@ function reviewFormHtml(editing) {
           <p class="hint">用逗号分隔，最多 20 个；会自动去掉开头的 #。</p>
         </div>
         <div class="span-3">
-          <label for="f-images">批改图片（每行一条：地址 | 说明，可留空）</label>
-          <textarea id="f-images" class="textarea" rows="3" placeholder="/uploads/review-1/01-exam-page-1.jpg | 试卷第 1 页 · 批注">${escapeHtml((editing?.images || []).map((image) => image.caption ? `${image.src} | ${image.caption}` : image.src).join("\n"))}</textarea>
-          <p class="hint">图片文件放在本地复盘库的 <code>public/uploads/</code> 下；导入脚本的 <code>--images-dir</code> 会自动复制并填写。留空则暂不显示画廊。</p>
+          <label for="f-images">复盘材料图片（每行一条：地址 | 说明，可留空）</label>
+          <textarea id="f-images" class="textarea" rows="3" placeholder="/uploads/review-1/01-homework-page-1.jpg | 作业第 1 页 · 批注">${escapeHtml((editing?.images || []).map((image) => image.caption ? `${image.src} | ${image.caption}` : image.src).join("\n"))}</textarea>
+          <p class="hint">可以是作业原页、试卷、答题卡、过程稿或草稿纸；图片放在本地复盘库的 <code>public/uploads/</code> 下，导入脚本的 <code>--images-dir</code> 会自动复制并填写。留空则不显示材料画廊。</p>
         </div>
         <div class="span-3">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px">
             <label for="f-content" style="margin:0">复盘正文（Markdown）</label>
             <label class="import-label" for="mdFile">导入 .md 文件<input id="mdFile" type="file" accept=".md,.markdown,text/markdown,text/plain" /></label>
           </div>
-          <textarea id="f-content" class="textarea markdown-editor" placeholder="## 成绩单&#10;&#10;写清楚每题的对错、丢分原因和时间分配……">${escapeHtml(editing?.content_md ?? "")}</textarea>
+          <textarea id="f-content" class="textarea markdown-editor" placeholder="## 本次复盘&#10;&#10;写清楚完成情况、错题 / 卡点、时间分配和下次动作……">${escapeHtml(editing?.content_md ?? "")}</textarea>
           <p class="hint">支持标题、表格、引用、列表、代码块；保存后自动生成右侧目录。</p>
         </div>
       </div>
@@ -957,9 +1187,11 @@ function reviewFormHtml(editing) {
       <option value="政治"></option><option value="历史"></option><option value="地理"></option>
     </datalist>
     <datalist id="typeOptions">
-      <option value="周测"></option><option value="周末作业"></option><option value="月考"></option>
+      <option value="周测"></option><option value="周末作业"></option><option value="日常作业"></option>
+      <option value="课后作业"></option><option value="课堂练习"></option><option value="月考"></option>
       <option value="期中"></option><option value="期末"></option><option value="假期作业"></option>
-      <option value="专题训练"></option><option value="限时训练"></option>
+      <option value="专题训练"></option><option value="限时训练"></option><option value="项目 / 实践作业"></option>
+      <option value="其他"></option>
     </datalist>
   </section>`;
 }

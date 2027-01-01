@@ -116,7 +116,7 @@ async function main() {
       .filter((name) => allowed.has(path.extname(name).toLowerCase()) && !name.startsWith("."))
       .sort((a, b) => a.localeCompare(b, "zh-CN"));
     if (!files.length) throw new Error(`图片文件夹里没有 jpg/png/webp/gif：${imageDir}`);
-    if (files.length > 30) throw new Error("批改图片最多 30 张，请先筛选。");
+    if (files.length > 30) throw new Error("材料图片最多 30 张，请先筛选。");
     const targetDir = path.join(appRoot, "public", "uploads", `review-${saved.id}`);
     fs.mkdirSync(targetDir, { recursive: true });
     const used = new Set();
@@ -135,7 +135,7 @@ async function main() {
       body: JSON.stringify({ ...item, images }),
     });
     saved = update.data.item;
-    console.log(`已复制 ${images.length} 张批改图片到 public/uploads/review-${saved.id}/`);
+    console.log(`已复制 ${images.length} 张材料图片到 public/uploads/review-${saved.id}/`);
   }
   if (Array.isArray(saved.images) && saved.images.length) {
     console.log(`画廊已更新：${saved.images.length} 张（本地访问 /review/${saved.id} 查看）`);
