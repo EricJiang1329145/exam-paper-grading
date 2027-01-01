@@ -19,8 +19,8 @@
   --shadow-md: 0 14px 40px rgba(30, 42, 50, 0.09);
   --radius: 18px;
   --radius-sm: 12px;
-  --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
-  --serif: "Songti SC", "STSong", "Noto Serif SC", "SimSun", Georgia, "Times New Roman", serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Times New Roman", serif;
   --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 }
 
@@ -2393,5 +2393,116 @@ body.lightbox-open {
 
   .lightbox {
     display: none !important;
+  }
+}
+
+/* 图片底部批注栏已改为网页文字（逐页批注） */
+.page-notes-card {
+  margin-top: 20px;
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+}
+
+.page-notes-card .gallery-head {
+  margin-bottom: 16px;
+}
+
+.page-notes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.page-note {
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fffdf8;
+  break-inside: avoid;
+}
+
+.page-note-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.page-note-head h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.08rem;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.page-note-body {
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+  line-height: 1.72;
+  overflow-wrap: anywhere;
+}
+
+.page-note-body p {
+  margin: 0 0 8px;
+}
+
+.page-note-body p:last-child {
+  margin-bottom: 0;
+}
+
+.page-note-body ul {
+  margin: 4px 0 8px;
+  padding-left: 1.2em;
+}
+
+.page-note-body li {
+  margin: 3px 0;
+}
+
+.page-note-body blockquote {
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 10px 10px 0;
+  background: var(--card-soft);
+  color: var(--ink-soft);
+}
+
+.page-note-body blockquote p {
+  margin: 0;
+}
+
+.page-note-body strong {
+  color: var(--ink);
+}
+
+@media (max-width: 760px) {
+  .page-notes-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .page-note {
+    padding: 15px 16px;
+  }
+}
+
+@media print {
+  .page-notes-card {
+    margin-top: 10pt;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: #fff;
+    box-shadow: none;
+  }
+
+  .page-note {
+    break-inside: avoid;
+    background: #fff;
   }
 }

@@ -61,7 +61,9 @@ function dateParts(dateString) {
 function formatDate(dateString, short = false) {
   const { year, month, day } = dateParts(dateString);
   if (!year || !month || !day) return String(dateString || "");
-  return short ? `${month}月${day}日` : `${year}年${month}月${day}日`;
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const label = `${months[month - 1]} ${day}`;
+  return short ? label : `${label}, ${year}`;
 }
 
 function formatNumber(value) {
@@ -77,9 +79,9 @@ function formatDuration(minutes) {
   if (!Number.isFinite(total) || total <= 0) return "";
   const hours = Math.floor(total / 60);
   const rest = total % 60;
-  if (hours && rest) return `${hours} 小时 ${rest} 分钟`;
-  if (hours) return `${hours} 小时`;
-  return `${rest} 分钟`;
+  if (hours && rest) return `${hours}h ${rest}m`;
+  if (hours) return `${hours}h`;
+  return `${rest}m`;
 }
 
 function scorePercent(review) {
@@ -90,17 +92,17 @@ function scorePercent(review) {
 }
 
 function scoreText(review) {
-  if (review.score === null || review.score === undefined) return "未填分数";
-  return `${formatNumber(review.score)}${review.full_score ? ` / ${formatNumber(review.full_score)}` : " 分"}`;
+  if (review.score === null || review.score === undefined) return "Not scored";
+  return `${formatNumber(review.score)}${review.full_score ? ` / ${formatNumber(review.full_score)}` : " pts"}`;
 }
 
 function scoreRing(review, size = "") {
   const percent = scorePercent(review);
   const sizeClass = size ? ` ${size}` : "";
   if (percent === null) {
-    return `<div class="score-ring${sizeClass} none" aria-label="未填写分数"><div class="score-ring-inner"><strong>—</strong><span>未填分</span></div></div>`;
+    return `<div class="score-ring${sizeClass} none" aria-label="Score not provided"><div class="score-ring-inner"><strong>—</strong><span>No score</span></div></div>`;
   }
-  return `<div class="score-ring${sizeClass}" style="--p:${percent}%" aria-label="得分率 ${percent}%"><div class="score-ring-inner"><strong>${escapeHtml(formatNumber(review.score))}</strong><span>${review.full_score ? `/ ${escapeHtml(formatNumber(review.full_score))}` : "分"}</span></div></div>`;
+  return `<div class="score-ring${sizeClass}" style="--p:${percent}%" aria-label="Score rate ${percent}%"><div class="score-ring-inner"><strong>${escapeHtml(formatNumber(review.score))}</strong><span>${review.full_score ? `/ ${escapeHtml(formatNumber(review.full_score))}` : "pts"}</span></div></div>`;
 }
 
 function toast(message, type = "") {
@@ -154,10 +156,10 @@ function staticApi(path, options = {}) {
   const detail = /^\/api\/reviews\/(\d+)$/.exec(url.pathname);
   if (method === "GET" && detail) {
     const item = items.find((entry) => entry.id === Number(detail[1]));
-    if (!item) throw Object.assign(new Error("没有找到这份复盘"), { status: 404, code: "NOT_FOUND" });
+    if (!item) throw Object.assign(new Error("Review not found"), { status: 404, code: "NOT_FOUND" });
     return { item };
   }
-  throw Object.assign(new Error("分享版是只读的，不能修改内容。"), { status: 403, code: "READ_ONLY" });
+  throw Object.assign(new Error("The share edition is read-only and cannot be changed."), { status: 403, code: "READ_ONLY" });
 }
 
 async function api(path, options = {}) {
@@ -176,7 +178,7 @@ async function api(path, options = {}) {
     data = null;
   }
   if (!response.ok) {
-    const error = new Error(data?.error || `请求失败（${response.status}）`);
+    const error = new Error(data?.error || `Request failed (${response.status})`);
     error.status = response.status;
     error.code = data?.code;
     throw error;
@@ -231,19 +233,19 @@ function renderAuthChip() {
   const slot = document.getElementById("authSlot");
   if (!slot) return;
   if (STATIC_MODE) {
-    slot.innerHTML = `<span class="auth-chip" title="只读分享版，不能修改内容"><span class="dot readonly"></span><span class="chip-label">只读分享版</span></span>`;
+    slot.innerHTML = `<span class="auth-chip" title="Read-only share — editing is disabled"><span class="dot readonly"></span><span class="chip-label">Read-only share</span></span>`;
     return;
   }
   if (!state.auth.authRequired) {
-    slot.innerHTML = `<span class="auth-chip" title="尚未设置访问口令，当前只能浏览"><span class="dot readonly"></span><span class="chip-label">只读浏览</span></span>`;
+    slot.innerHTML = `<span class="auth-chip" title="No access password set — browsing only"><span class="dot readonly"></span><span class="chip-label">Read-only</span></span>`;
     return;
   }
   if (state.auth.authenticated) {
-    slot.innerHTML = `<span class="auth-chip"><span class="dot"></span><span class="chip-label">已登录</span><button type="button" class="auth-link" id="logoutBtn">退出</button></span>`;
+    slot.innerHTML = `<span class="auth-chip"><span class="dot"></span><span class="chip-label">Signed in</span><button type="button" class="auth-link" id="logoutBtn">Sign out</button></span>`;
     const button = document.getElementById("logoutBtn");
     button?.addEventListener("click", logout);
   } else {
-    slot.innerHTML = `<span class="auth-chip"><span class="dot readonly"></span><span class="chip-label">未登录</span><a class="auth-link" href="/admin" data-link>登录</a></span>`;
+    slot.innerHTML = `<span class="auth-chip"><span class="dot readonly"></span><span class="chip-label">Signed out</span><a class="auth-link" href="/admin" data-link>Sign in</a></span>`;
   }
 }
 
@@ -294,7 +296,7 @@ async function logout() {
     }
   }
   history.pushState(null, "", "/admin");
-  toast("已退出登录");
+  toast("Signed out");
   await render();
 }
 
@@ -359,9 +361,9 @@ function renderHome() {
   const hours = Math.round((stats.durationMinutes / 60) * 10) / 10;
 
   const heroActions = latest
-    ? `<a class="btn btn-primary" href="/papers" data-link>浏览全部复盘</a>
-       <a class="btn" href="/review/${latest.id}" data-link>看最新一份</a>`
-    : `<a class="btn btn-primary" href="/admin" data-link>添加第一份复盘</a>`;
+    ? `<a class="btn btn-primary" href="/papers" data-link>Browse all reviews</a>
+       <a class="btn" href="/review/${latest.id}" data-link>Open latest review</a>`
+    : `<a class="btn btn-primary" href="/admin" data-link>Add your first review</a>`;
 
   const recentHtml = recent.length
     ? recent
@@ -376,15 +378,15 @@ function renderHome() {
                 <span class="chip chip-type">${escapeHtml(review.paper_type)}</span>
               </span>
             </span>
-            <span class="recent-score"><strong>${review.score === null ? "—" : escapeHtml(formatNumber(review.score))}</strong><span>${review.full_score ? `满分 ${escapeHtml(formatNumber(review.full_score))}` : "未填分"}</span></span>
+            <span class="recent-score"><strong>${review.score === null ? "—" : escapeHtml(formatNumber(review.score))}</strong><span>${review.full_score ? `Max ${escapeHtml(formatNumber(review.full_score))}` : "No score"}</span></span>
           </a>`;
         })
         .join("")
     : `<div class="empty-state">
-        <div class="empty-mark">复</div>
-        <h2>档案还是空的</h2>
-        <p>保存第一份周测、周末作业、日常作业或考试复盘，这里就会开始记录你的进步。</p>
-        <a class="btn btn-primary" href="/admin" data-link>去添加第一份</a>
+        <div class="empty-mark">R</div>
+        <h2>Your archive is empty</h2>
+        <p>Save your first quiz, weekend assignment, daily homework, or exam review — your progress starts here.</p>
+        <a class="btn btn-primary" href="/admin" data-link>Add the first review</a>
       </div>`;
 
   const subjectHtml = subjectBars.length
@@ -393,12 +395,12 @@ function renderHome() {
         .map((item) => {
           const width = item.avgPercent ?? Math.round((item.count / maxCount) * 100);
           return `<div class="subject-row">
-            <div class="subject-row-top"><strong>${escapeHtml(item.subject)}</strong><span>${item.count} 份${item.avgPercent !== null ? ` · 平均 ${item.avgPercent}%` : ""}</span></div>
+            <div class="subject-row-top"><strong>${escapeHtml(item.subject)}</strong><span>${item.count} ${item.count === 1 ? "review" : "reviews"}${item.avgPercent !== null ? ` · avg ${item.avgPercent}%` : ""}</span></div>
             <div class="bar-track"><div class="bar-fill" style="width:${Math.max(width, 4)}%"></div></div>
           </div>`;
         })
         .join("")
-    : `<p class="mini-note">还没有学科数据。添加复盘并填写得分后，这里会显示各科的平均得分率。</p>`;
+    : `<p class="mini-note">No subject data yet. Add reviews with scores and average score rates will appear here.</p>`;
 
   const typeHtml = typeCounts.length
     ? `<div class="filter-chips">${typeCounts.map((item) => `<a class="chip chip-plain" href="/papers?type=${encodeURIComponent(item.value)}" data-link>${escapeHtml(item.value)} · ${item.count}</a>`).join("")}</div>`
@@ -407,50 +409,50 @@ function renderHome() {
   app.innerHTML = `
     <section class="hero">
       <p class="eyebrow">Study Review Archive</p>
-      <h1>把每一次<em>复盘</em>，<br />变成下一次的底气。</h1>
-      <p class="hero-lead">这里收着你的周测、周末作业、日常作业和每一场考试。分数会过去，但错题、时间分配和心态留下的经验，可以一直用。</p>
+      <h1>Turn every<em> review</em><br />into your next edge.</h1>
+      <p class="hero-lead">A home for quizzes, weekend assignments, daily homework, and every exam. Scores fade, but the lessons in each mistake, each minute, and each mindset last.</p>
       <div class="hero-actions">${heroActions}</div>
-      <div class="hero-facts"><span>完成度与错题</span><span>时间线复盘</span><span>可打印归档</span><span>持续补充</span></div>
+      <div class="hero-facts"><span>Completion & mistakes</span><span>Timeline review</span><span>Print-ready archive</span><span>Always growing</span></div>
     </section>
 
-    <section class="stats-grid" aria-label="档案统计">
+    <section class="stats-grid" aria-label="Archive statistics">
       <div class="stat-card">
-        <div class="stat-label"><span>已归档</span><span class="stat-icon">档</span></div>
-        <div class="stat-value">${stats.total}<small>份</small></div>
-        <div class="stat-hint">${latest ? `最近 ${escapeHtml(formatDate(latest.date))}` : "等待第一份复盘"}</div>
+        <div class="stat-label"><span>Archived</span><span class="stat-icon">N</span></div>
+        <div class="stat-value">${stats.total}<small>${stats.total === 1 ? "review" : "reviews"}</small></div>
+        <div class="stat-hint">${latest ? `Latest ${escapeHtml(formatDate(latest.date))}` : "Waiting for the first review"}</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label"><span>平均得分率</span><span class="stat-icon">率</span></div>
+        <div class="stat-label"><span>Average score</span><span class="stat-icon">%</span></div>
         <div class="stat-value">${stats.average === null ? "—" : `${stats.average}<small>%</small>`}</div>
-        <div class="stat-hint">${stats.scoredCount} 份填写了分数</div>
+        <div class="stat-hint">${stats.scoredCount} scored ${stats.scoredCount === 1 ? "review" : "reviews"}</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label"><span>覆盖学科</span><span class="stat-icon">科</span></div>
-        <div class="stat-value">${stats.subjectCount}<small>科</small></div>
-        <div class="stat-hint">${subjectBars.slice(0, 3).map((item) => escapeHtml(item.subject)).join("、") || "还没有学科"}</div>
+        <div class="stat-label"><span>Subjects</span><span class="stat-icon">S</span></div>
+        <div class="stat-value">${stats.subjectCount}<small>${stats.subjectCount === 1 ? "subject" : "subjects"}</small></div>
+        <div class="stat-hint">${subjectBars.slice(0, 3).map((item) => escapeHtml(item.subject)).join("、") || "None yet"}</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label"><span>累计时长</span><span class="stat-icon">时</span></div>
-        <div class="stat-value">${stats.durationMinutes > 0 ? `${hours}<small>小时</small>` : "—"}</div>
-        <div class="stat-hint">已记录的考试 / 作业时长</div>
+        <div class="stat-label"><span>Total time</span><span class="stat-icon">T</span></div>
+        <div class="stat-value">${stats.durationMinutes > 0 ? `${hours}<small>h</small>` : "—"}</div>
+        <div class="stat-hint">Recorded exam & homework time</div>
       </div>
     </section>
 
     <section class="section">
       <div class="section-head">
-        <div><h2>最近复盘</h2><p>先看最重要的那一份，再慢慢补齐档案。</p></div>
-        <a class="link-more" href="/papers" data-link>全部复盘 →</a>
+        <div><h2>Recent reviews</h2><p>Start with the one that matters most, then fill in the archive over time.</p></div>
+        <a class="link-more" href="/papers" data-link>All reviews →</a>
       </div>
       <div class="dashboard-grid">
         <div class="panel">
-          <div class="panel-head"><h3>刚刚归档</h3><span>${recent.length} / ${reviews.length}</span></div>
+          <div class="panel-head"><h3>Just archived</h3><span>${recent.length} / ${reviews.length}</span></div>
           <div class="panel-body recent-list">${recentHtml}</div>
         </div>
         <div class="panel">
-          <div class="panel-head"><h3>学科分布</h3><span>按平均得分率</span></div>
+          <div class="panel-head"><h3>Subjects</h3><span>By average score</span></div>
           <div class="panel-body">
             <div class="subject-bars">${subjectHtml}</div>
-            ${typeHtml ? `<p class="mini-note" style="margin-top:16px">按类型浏览：</p>${typeHtml}` : ""}
+            ${typeHtml ? `<p class="mini-note" style="margin-top:16px">Browse by type:</p>${typeHtml}` : ""}
           </div>
         </div>
       </div>
@@ -509,16 +511,16 @@ function paperCard(review) {
           <span class="chip chip-subject">${escapeHtml(review.subject)}</span>
           <span class="chip chip-type">${escapeHtml(review.paper_type)}</span>
           <span class="paper-card-date">${escapeHtml(formatDate(review.date))}</span>
-          ${imageCount ? `<span class="chip chip-images">材料图 ${imageCount}</span>` : ""}
+          ${imageCount ? `<span class="chip chip-images">Images ${imageCount}</span>` : ""}
         </div>
       </div>
       ${scoreRing(review, "small")}
     </div>
     <h2>${escapeHtml(review.title)}</h2>
-    <p class="paper-card-summary">${escapeHtml(review.summary || "还没有写摘要，点开看看完整复盘。")}</p>
+    <p class="paper-card-summary">${escapeHtml(review.summary || "No summary yet — open to read the full review.")}</p>
     <div class="paper-card-bottom">
       <div class="paper-card-tags">${tags}</div>
-      <span class="paper-card-read">查看复盘 →</span>
+      <span class="paper-card-read">Open review →</span>
     </div>
   </a>`;
 }
@@ -527,8 +529,8 @@ function renderPaperGrid(filtered) {
   if (!filtered.length) {
     return `<div class="empty-state" style="grid-column:1/-1">
       <div class="empty-mark">?</div>
-      <h2>没有找到匹配的复盘</h2>
-      <p>换个关键词，或者清空筛选看看全部归档。</p>
+      <h2>No matching reviews</h2>
+      <p>Try another keyword, or clear the filters to see the whole archive.</p>
     </div>`;
   }
   return filtered.map(paperCard).join("");
@@ -538,8 +540,8 @@ function renderPapers(params) {
   const reviews = state.reviews;
   if (!reviews.length) {
     app.innerHTML = `
-      <div class="page-head"><div><p class="eyebrow">All Reviews</p><h1>全部复盘</h1><p>周测、周末作业、日常作业、月考、期中期末，都收在这里。</p></div></div>
-      <div class="empty-state"><div class="empty-mark">复</div><h2>还没有归档</h2><p>先添加一份复盘，档案就会从这一页开始生长。</p><a class="btn btn-primary" href="/admin" data-link>去添加复盘</a></div>`;
+      <div class="page-head"><div><p class="eyebrow">All Reviews</p><h1>All reviews</h1><p>Quizzes, weekend assignments, daily homework, monthly exams, midterms and finals — all in one place.</p></div></div>
+      <div class="empty-state"><div class="empty-mark">R</div><h2>Nothing archived yet</h2><p>Add a review and this page will start to grow.</p><a class="btn btn-primary" href="/admin" data-link>Add a review</a></div>`;
     return;
   }
 
@@ -562,44 +564,44 @@ function renderPapers(params) {
     <div class="page-head">
       <div>
         <p class="eyebrow">All Reviews</p>
-        <h1>全部复盘</h1>
-        <p>周测、周末作业、日常作业、月考、期中期末，都收在这里。按科目、类型或关键词找一份看看。</p>
+        <h1>All reviews</h1>
+        <p>Quizzes, weekend assignments, daily homework, monthly exams, midterms and finals — all in one place. Find one by subject, type, or keyword.</p>
       </div>
     </div>
 
     <form id="filterForm" class="filters" role="search" autocomplete="off">
       <div class="filter-grid">
         <div class="filter-search">
-          <label class="field-label" for="q">搜索</label>
-          <input id="q" class="input" type="search" placeholder="标题、摘要、标签…" value="${escapeAttr(q)}" />
+          <label class="field-label" for="q">Search</label>
+          <input id="q" class="input" type="search" placeholder="Title, summary, tag..." value="${escapeAttr(q)}" />
         </div>
         <div>
-          <label class="field-label" for="subjectFilter">科目</label>
-          <select id="subjectFilter" class="select"><option value="">全部科目</option>${subjectOptions}</select>
+          <label class="field-label" for="subjectFilter">Subject</label>
+          <select id="subjectFilter" class="select"><option value="">All subjects</option>${subjectOptions}</select>
         </div>
         <div>
-          <label class="field-label" for="typeFilter">类型</label>
-          <select id="typeFilter" class="select"><option value="">全部类型</option>${typeOptions}</select>
+          <label class="field-label" for="typeFilter">Type</label>
+          <select id="typeFilter" class="select"><option value="">All types</option>${typeOptions}</select>
         </div>
         <div>
-          <label class="field-label" for="sortFilter">排序</label>
+          <label class="field-label" for="sortFilter">Sort</label>
           <select id="sortFilter" class="select">
-            <option value="date-desc"${sort === "date-desc" ? " selected" : ""}>日期：最新优先</option>
-            <option value="date-asc"${sort === "date-asc" ? " selected" : ""}>日期：最早优先</option>
-            <option value="score-desc"${sort === "score-desc" ? " selected" : ""}>得分率：从高到低</option>
-            <option value="score-asc"${sort === "score-asc" ? " selected" : ""}>得分率：从低到高</option>
+            <option value="date-desc"${sort === "date-desc" ? " selected" : ""}>Date: newest first</option>
+            <option value="date-asc"${sort === "date-asc" ? " selected" : ""}>Date: oldest first</option>
+            <option value="score-desc"${sort === "score-desc" ? " selected" : ""}>Score %: high to low</option>
+            <option value="score-asc"${sort === "score-asc" ? " selected" : ""}>Score %: low to high</option>
           </select>
         </div>
       </div>
       <div class="filter-chips">
-        <button type="button" class="chip${!subject ? " active" : ""}" data-subject="">全部学科</button>
+        <button type="button" class="chip${!subject ? " active" : ""}" data-subject="">All subjects</button>
         ${subjectChips}
       </div>
     </form>
 
     <div class="results-bar">
       <span id="resultsCount"></span>
-      <button type="button" id="clearFilters" class="btn btn-sm btn-ghost">清空筛选</button>
+      <button type="button" id="clearFilters" class="btn btn-sm btn-ghost">Clear filters</button>
     </div>
     <div id="papersGrid" class="papers-grid"></div>`;
 
@@ -628,7 +630,7 @@ function updatePaperResults() {
   const count = document.getElementById("resultsCount");
   if (grid) grid.innerHTML = renderPaperGrid(filtered);
   if (count) {
-    count.innerHTML = `找到 <strong>${filtered.length}</strong> 份复盘${filtered.length !== state.reviews.length ? `（共 ${state.reviews.length} 份）` : ""}`;
+    count.innerHTML = `Found <strong>${filtered.length}</strong> ${filtered.length === 1 ? "review" : "reviews"}${filtered.length !== state.reviews.length ? ` (of ${state.reviews.length})` : ""}`;
   }
   document.querySelectorAll(".filter-chips [data-subject]").forEach((button) => {
     button.classList.toggle("active", (button.dataset.subject || "") === subject);
@@ -672,7 +674,7 @@ async function renderReview(route, token) {
     paintDetail(state.currentReview);
     return;
   }
-  app.innerHTML = `<div class="loading-panel"><span class="spinner" aria-hidden="true"></span><p>正在翻开这份复盘…</p></div>`;
+  app.innerHTML = `<div class="loading-panel"><span class="spinner" aria-hidden="true"></span><p>Opening this review...</p></div>`;
   try {
     const data = await api(`/api/reviews/${route.id}`);
     if (token !== renderSeq) return;
@@ -681,33 +683,33 @@ async function renderReview(route, token) {
   } catch (error) {
     if (token !== renderSeq) return;
     if (await handleAuthError(error)) return;
-    app.innerHTML = `<div class="empty-state"><div class="empty-mark">!</div><h2>这份复盘打不开</h2><p>${escapeHtml(error.message || "读取失败")}</p><a class="btn" href="/papers" data-link>返回全部复盘</a></div>`;
+    app.innerHTML = `<div class="empty-state"><div class="empty-mark">!</div><h2>Couldn't open this review</h2><p>${escapeHtml(error.message || "Failed to load")}</p><a class="btn" href="/papers" data-link>Back to all reviews</a></div>`;
   }
 }
 
 
 function materialCopy(review) {
   const type = String(review.paper_type || "");
-  const isExam = /周测|月考|期中|期末|考试|模拟|联考|测评/.test(type);
-  const isHomework = /作业|练习|任务|项目|实践|训练/.test(type) && !isExam;
+  const isExam = /周测|月考|期中|期末|考试|模拟|联考|测评|quiz|test|exam|midterm|final|assessment|mock/i.test(type);
+  const isHomework = /作业|练习|任务|项目|实践|训练|homework|assignment|exercise|practice|project|task|training/i.test(type) && !isExam;
   if (isHomework) {
     return {
       eyebrow: "Homework &amp; Process",
-      title: "作业原页与批注",
-      desc: "批改后的作业、过程稿与草稿截图，点击可放大查看；支持拖动、滚轮/双指缩放。",
+      title: "Homework pages & feedback",
+      desc: "Marked homework, working pages, and drafts. Click an image to enlarge; drag, scroll, or pinch to zoom.",
     };
   }
   if (isExam) {
     return {
       eyebrow: "Marked Papers &amp; Scratch",
-      title: "批改原卷与草稿",
-      desc: "批改后的试卷、答题卡与草稿截图，点击可放大查看；支持拖动、滚轮/双指缩放。",
+      title: "Marked papers & scratch work",
+      desc: "Marked exam sheets, answer cards, and scratch work. Click an image to enlarge; drag, scroll, or pinch to zoom.",
     };
   }
   return {
     eyebrow: "Source Materials",
-    title: "原始材料与批注",
-    desc: "批改后的作业、试卷、过程稿与草稿截图，点击可放大查看；支持拖动、滚轮/双指缩放。",
+    title: "Source materials & feedback",
+    desc: "Marked homework, exam pages, working pages, and drafts. Click an image to enlarge; drag, scroll, or pinch to zoom.",
   };
 }
 
@@ -715,24 +717,54 @@ function galleryHtml(review) {
   const images = Array.isArray(review.images) ? review.images : [];
   if (!images.length) return "";
   const copy = materialCopy(review);
-  return `<section class="gallery-card" aria-label="${escapeAttr(copy.title)}图片">
+  return `<section class="gallery-card" aria-label="${escapeAttr(copy.title)} images">
     <div class="gallery-head">
       <div>
         <p class="eyebrow">${copy.eyebrow}</p>
         <h2>${copy.title}</h2>
         <p>${copy.desc}</p>
       </div>
-      <span class="gallery-count">${images.length} 张</span>
+      <span class="gallery-count">${images.length} images</span>
     </div>
     <div class="gallery-grid">
       ${images.map((image, index) => {
-        const caption = image.caption || `材料图 ${index + 1}`;
-        return `<button type="button" class="gallery-item" data-gallery-index="${index}" aria-label="查看大图：${escapeAttr(caption)}">
+        const caption = image.caption || `Material ${index + 1}`;
+        return `<button type="button" class="gallery-item" data-gallery-index="${index}" aria-label="View image: ${escapeAttr(caption)}">
           <img src="${escapeAttr(image.src)}" alt="${escapeAttr(caption)}" loading="lazy" decoding="async" />
           <span class="gallery-caption"><span class="gallery-num">${pad(index + 1)}</span><span>${escapeHtml(caption)}</span></span>
         </button>`;
       }).join("")}
     </div>
+  </section>`;
+}
+
+
+function pageNotesHtml(review) {
+  const images = Array.isArray(review.images) ? review.images : [];
+  const items = images
+    .map((image, index) => ({ image, index }))
+    .filter(({ image }) => typeof image.notes === "string" && image.notes.trim());
+  if (!items.length) return "";
+  const cards = items
+    .map(({ image, index }) => {
+      const caption = image.caption || `Material ${index + 1}`;
+      const body = DOMPurify.sanitize(marked.parse(image.notes || ""), { USE_PROFILES: { html: true } });
+      return `<article class="page-note" id="page-note-${index + 1}">
+        <div class="page-note-head"><span class="gallery-num">${pad(index + 1)}</span><h3>${escapeHtml(caption)}</h3></div>
+        <div class="page-note-body">${body}</div>
+      </article>`;
+    })
+    .join("");
+  return `<section class="page-notes-card" aria-label="Page-by-page notes">
+    <div class="gallery-head">
+      <div>
+        <p class="eyebrow">Page Notes</p>
+        <h2>Page-by-page notes</h2>
+        <p>The notes formerly shown at the bottom of each image are now web text — easier to read, search, and copy. The images keep only marks drawn directly on the pages.</p>
+      </div>
+      <span class="gallery-count">${items.length} pages</span>
+    </div>
+    <div class="page-notes-grid">${cards}</div>
   </section>`;
 }
 
@@ -840,7 +872,7 @@ function bindGallery(review) {
   const show = (index) => {
     current = (index + images.length) % images.length;
     const image = images[current];
-    const caption = image.caption || `材料图 ${current + 1}`;
+    const caption = image.caption || `Material ${current + 1}`;
     const wasOpen = !lightbox.hidden;
     imageEl.src = image.src;
     imageEl.alt = caption;
@@ -978,16 +1010,16 @@ function paintDetail(review) {
   const tags = (review.tags || []).map((tag) => `<span class="chip chip-tag">#${escapeHtml(tag)}</span>`).join("");
   const imageCount = Array.isArray(review.images) ? review.images.length : 0;
   const facts = [
-    imageCount ? `<span class="fact-pill">材料图 <strong>${imageCount} 张</strong></span>` : "",
-    duration ? `<span class="fact-pill">用时 <strong>${escapeHtml(duration)}</strong></span>` : "",
-    updated ? `<span class="fact-pill">更新于 <strong>${escapeHtml(updated)}</strong></span>` : "",
-    `<span class="fact-pill">编号 <strong>#${review.id}</strong></span>`,
+    imageCount ? `<span class="fact-pill">Images <strong>${imageCount}</strong></span>` : "",
+    duration ? `<span class="fact-pill">Time <strong>${escapeHtml(duration)}</strong></span>` : "",
+    updated ? `<span class="fact-pill">Updated <strong>${escapeHtml(updated)}</strong></span>` : "",
+    `<span class="fact-pill">ID <strong>#${review.id}</strong></span>`,
   ].join("");
 
   app.innerHTML = `
     <div class="detail-top">
-      <a class="back-link" href="/papers" data-link>← 返回全部复盘</a>
-      <button type="button" class="btn btn-sm print-hide" id="printBtn">打印 / 存为 PDF</button>
+      <a class="back-link" href="/papers" data-link>← Back to all reviews</a>
+      <button type="button" class="btn btn-sm print-hide" id="printBtn">Print / Save as PDF</button>
     </div>
     <header class="detail-header">
       <div>
@@ -1003,40 +1035,41 @@ function paintDetail(review) {
       </div>
       <div class="detail-score-box">
         ${scoreRing(review, "large")}
-        <span class="score-caption">${review.score === null ? "未填写分数" : `分数 ${escapeHtml(scoreText(review))}`}</span>
+        <span class="score-caption">${review.score === null ? "Not scored" : `Score ${escapeHtml(scoreText(review))}`}</span>
       </div>
     </header>
     ${galleryHtml(review)}
+    ${pageNotesHtml(review)}
     <div class="detail-layout">
       <article class="prose-card"><div id="prose" class="prose"></div></article>
-      <aside class="toc" id="toc" aria-label="本页目录"></aside>
+      <aside class="toc" id="toc" aria-label="On this page"></aside>
     </div>
-    <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="复盘材料预览">
-      <button type="button" class="lightbox-close" id="lightboxClose" aria-label="关闭预览">×</button>
-      <button type="button" class="lightbox-nav prev" id="lightboxPrev" aria-label="上一张">‹</button>
+    <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Review materials preview">
+      <button type="button" class="lightbox-close" id="lightboxClose" aria-label="Close preview">×</button>
+      <button type="button" class="lightbox-nav prev" id="lightboxPrev" aria-label="Previous">‹</button>
       <figure class="lightbox-figure">
-        <div class="lightbox-stage" id="lightboxStage" title="点击图片放大；放大后可拖动，滚轮或双指缩放">
+        <div class="lightbox-stage" id="lightboxStage" title="Click the image to zoom; drag to pan, scroll or pinch to zoom">
           <img id="lightboxImg" alt="" draggable="false" />
         </div>
         <figcaption class="lightbox-caption" id="lightboxCaption"></figcaption>
-        <div class="lightbox-toolbar" role="toolbar" aria-label="图片查看工具">
-          <button type="button" class="lightbox-tool" id="lightboxPrevTool" aria-label="上一张">‹</button>
-          <button type="button" class="lightbox-tool" id="lightboxZoomOut" aria-label="缩小">−</button>
+        <div class="lightbox-toolbar" role="toolbar" aria-label="Image viewer controls">
+          <button type="button" class="lightbox-tool" id="lightboxPrevTool" aria-label="Previous">‹</button>
+          <button type="button" class="lightbox-tool" id="lightboxZoomOut" aria-label="Zoom out">−</button>
           <span class="lightbox-zoom" id="lightboxZoomLabel" aria-live="polite">100%</span>
-          <button type="button" class="lightbox-tool" id="lightboxZoomIn" aria-label="放大">＋</button>
-          <button type="button" class="lightbox-tool" id="lightboxReset" aria-label="还原大小">重置</button>
-          <button type="button" class="lightbox-tool" id="lightboxNextTool" aria-label="下一张">›</button>
-          <button type="button" class="lightbox-tool" id="lightboxOriginal" aria-label="在新窗口打开原图">原图 ↗</button>
+          <button type="button" class="lightbox-tool" id="lightboxZoomIn" aria-label="Zoom in">＋</button>
+          <button type="button" class="lightbox-tool" id="lightboxReset" aria-label="Reset zoom">Reset</button>
+          <button type="button" class="lightbox-tool" id="lightboxNextTool" aria-label="Next">›</button>
+          <button type="button" class="lightbox-tool" id="lightboxOriginal" aria-label="Open original in a new tab">Original ↗</button>
         </div>
       </figure>
-      <button type="button" class="lightbox-nav next" id="lightboxNext" aria-label="下一张">›</button>
+      <button type="button" class="lightbox-nav next" id="lightboxNext" aria-label="Next">›</button>
     </div>`;
 
   const prose = document.getElementById("prose");
   const toc = document.getElementById("toc");
   const content = (review.content_md || "").trim();
   if (!content) {
-    prose.innerHTML = `<div class="empty-state"><div class="empty-mark">空</div><h2>还没有正文</h2><p>可以在管理页继续补充这份复盘的正文。</p></div>`;
+    prose.innerHTML = `<div class="empty-state"><div class="empty-mark">—</div><h2>No write-up yet</h2><p>You can add the full write-up from the manage page.</p></div>`;
   } else {
     const rawHtml = marked.parse(content);
     prose.innerHTML = DOMPurify.sanitize(rawHtml, { USE_PROFILES: { html: true } });
@@ -1044,7 +1077,7 @@ function paintDetail(review) {
 
   const headings = [...prose.querySelectorAll("h2, h3")];
   if (headings.length > 0 && toc) {
-    toc.innerHTML = `<p class="toc-title">本页目录</p>${headings
+    toc.innerHTML = `<p class="toc-title">On this page</p>${headings
       .map((heading, index) => {
         const id = `section-${index + 1}`;
         heading.id = id;
@@ -1065,14 +1098,14 @@ function renderLoginGate() {
   app.innerHTML = `
     <section class="gate">
       <div class="login-card">
-        <span class="seal-big" aria-hidden="true">复</span>
-        <h1>先对一下口令</h1>
-        <p>这个复盘库设置了访问口令。输入后即可浏览全部周测、作业和考试复盘。</p>
+        <span class="seal-big" aria-hidden="true">R</span>
+        <h1>Enter the access password</h1>
+        <p>This archive is password-protected. Enter the password to browse all quizzes, assignments, and exam reviews.</p>
         <form id="loginForm" autocomplete="off">
-          <label class="field-label" for="loginPassword">访问口令</label>
-          <input id="loginPassword" class="input" type="password" autocomplete="current-password" required autofocus placeholder="请输入访问口令" />
+          <label class="field-label" for="loginPassword">Access password</label>
+          <input id="loginPassword" class="input" type="password" autocomplete="current-password" required autofocus placeholder="Enter password" />
           <p class="form-error" id="loginError" role="alert"></p>
-          <button class="btn btn-accent" type="submit" id="loginBtn">进入复盘库</button>
+          <button class="btn btn-accent" type="submit" id="loginBtn">Open archive</button>
         </form>
       </div>
     </section>`;
@@ -1089,7 +1122,7 @@ function bindLoginForm() {
     const button = document.getElementById("loginBtn");
     errorElement.textContent = "";
     button.disabled = true;
-    button.textContent = "核对中…";
+    button.textContent = "Checking...";
     try {
       await api("/api/auth/login", {
         method: "POST",
@@ -1099,12 +1132,12 @@ function bindLoginForm() {
       await loadReviews();
       state.loaded = true;
       state.error = null;
-      toast("口令正确，欢迎回来");
+      toast("Welcome back");
       await render();
     } catch (error) {
-      errorElement.textContent = error.message || "登录失败";
+      errorElement.textContent = error.message || "Sign-in failed";
       button.disabled = false;
-      button.textContent = "进入复盘库";
+      button.textContent = "Open archive";
       input.select();
     }
   });
@@ -1114,84 +1147,84 @@ function reviewFormHtml(editing) {
   const value = (key) => escapeAttr(editing?.[key] ?? "");
   const numberValue = (key) => (editing?.[key] === null || editing?.[key] === undefined ? "" : escapeAttr(formatNumber(editing[key])));
   return `<section class="card card-pad">
-    <h2>${editing ? "编辑复盘" : "新增复盘"}</h2>
+    <h2>${editing ? "Edit review" : "New review"}</h2>
     <form id="reviewForm" autocomplete="off">
       <div class="form-grid">
         <div class="span-2">
-          <label for="f-title">标题 <span class="req">*</span></label>
-          <input id="f-title" class="input" maxlength="200" required placeholder="例如：数学周测：解析几何专项 / 周末作业：函数与导数" value="${value("title")}" />
+          <label for="f-title">Title <span class="req">*</span></label>
+          <input id="f-title" class="input" maxlength="200" required placeholder="e.g. Math quiz: analytic geometry / Weekend assignment: derivatives" value="${value("title")}" />
         </div>
         <div>
-          <label for="f-subject">科目 <span class="req">*</span></label>
-          <input id="f-subject" class="input" list="subjectOptions" maxlength="50" required placeholder="数学" value="${value("subject")}" />
+          <label for="f-subject">Subject <span class="req">*</span></label>
+          <input id="f-subject" class="input" list="subjectOptions" maxlength="50" required placeholder="Mathematics" value="${value("subject")}" />
         </div>
         <div>
-          <label for="f-type">类型 <span class="req">*</span></label>
-          <input id="f-type" class="input" list="typeOptions" maxlength="50" required placeholder="周末作业 / 周测 / 日常作业" value="${value("paper_type")}" />
+          <label for="f-type">Type <span class="req">*</span></label>
+          <input id="f-type" class="input" list="typeOptions" maxlength="50" required placeholder="Weekend assignment / Quiz / Daily homework" value="${value("paper_type")}" />
         </div>
         <div>
-          <label for="f-date">日期 <span class="req">*</span></label>
+          <label for="f-date">Date <span class="req">*</span></label>
           <input id="f-date" class="input" type="date" required value="${value("date") || todayISO()}" />
         </div>
         <div>
-          <label for="f-duration">用时（分钟，可留空）</label>
-          <input id="f-duration" class="input" type="number" min="0" max="1440" step="1" placeholder="例如 60" value="${numberValue("duration_min")}" />
+          <label for="f-duration">Time (minutes, optional)</label>
+          <input id="f-duration" class="input" type="number" min="0" max="1440" step="1" placeholder="e.g. 60" value="${numberValue("duration_min")}" />
         </div>
         <div>
-          <label for="f-score">得分（可留空）</label>
-          <input id="f-score" class="input" type="number" min="0" max="1000" step="0.5" placeholder="例如 127" value="${numberValue("score")}" />
+          <label for="f-score">Score (optional)</label>
+          <input id="f-score" class="input" type="number" min="0" max="1000" step="0.5" placeholder="e.g. 127" value="${numberValue("score")}" />
         </div>
         <div>
-          <label for="f-full">满分（可留空）</label>
-          <input id="f-full" class="input" type="number" min="0.5" max="1000" step="0.5" placeholder="例如 150" value="${numberValue("full_score")}" />
+          <label for="f-full">Max score (optional)</label>
+          <input id="f-full" class="input" type="number" min="0.5" max="1000" step="0.5" placeholder="e.g. 150" value="${numberValue("full_score")}" />
         </div>
         <div class="span-2">
-          <p class="hint">没有分数的日常作业可以留空得分与满分；可用摘要或正文写完成度、正确率、订正情况。只填得分不填满分时按“分数”显示，不计算得分率。</p>
+          <p class="hint">Homework without a score can leave both fields blank; use the summary or write-up for completion, accuracy, and corrections. If you enter a score without a max score, it is shown as "score" and no percentage is calculated.</p>
         </div>
         <div class="span-2">
-          <label for="f-summary">一句话摘要</label>
-          <textarea id="f-summary" class="textarea textarea-summary" maxlength="2000" placeholder="完成度、最可惜的丢分、最大的问题……">${escapeHtml(editing?.summary ?? "")}</textarea>
-          <p class="hint">显示在卡片上，建议写清楚完成情况 / 估分和这次最大的问题。</p>
+          <label for="f-summary">One-line summary</label>
+          <textarea id="f-summary" class="textarea textarea-summary" maxlength="2000" placeholder="Completion, the most painful lost points, the biggest issue...">${escapeHtml(editing?.summary ?? "")}</textarea>
+          <p class="hint">Shown on cards. Include completion / estimated score and the main issue.</p>
         </div>
         <div class="span-2">
-          <label for="f-tags">标签</label>
-          <input id="f-tags" class="input" maxlength="400" placeholder="数学, 周测, 时间分配" value="${escapeAttr((editing?.tags || []).join(", "))}" />
-          <p class="hint">用逗号分隔，最多 20 个；会自动去掉开头的 #。</p>
+          <label for="f-tags">Tags</label>
+          <input id="f-tags" class="input" maxlength="400" placeholder="Math, quiz, time management" value="${escapeAttr((editing?.tags || []).join(", "))}" />
+          <p class="hint">Comma-separated, up to 20; a leading # is removed automatically.</p>
         </div>
         <div class="span-3">
-          <label for="f-images">复盘材料图片（每行一条：地址 | 说明，可留空）</label>
-          <textarea id="f-images" class="textarea" rows="3" placeholder="/uploads/review-1/01-homework-page-1.jpg | 作业第 1 页 · 批注">${escapeHtml((editing?.images || []).map((image) => image.caption ? `${image.src} | ${image.caption}` : image.src).join("\n"))}</textarea>
-          <p class="hint">可以是作业原页、试卷、答题卡、过程稿或草稿纸；图片放在本地复盘库的 <code>public/uploads/</code> 下，导入脚本的 <code>--images-dir</code> 会自动复制并填写。留空则不显示材料画廊。</p>
+          <label for="f-images">Review material images (one per line: src | caption; optional)</label>
+          <textarea id="f-images" class="textarea" rows="3" placeholder="/uploads/review-1/01-homework-page-1.jpg | Homework page 1 · Marked">${escapeHtml((editing?.images || []).map((image) => image.caption ? `${image.src} | ${image.caption}` : image.src).join("\n"))}</textarea>
+          <p class="hint">Can be homework pages, exam sheets, answer cards, working pages, or scratch paper. Place images under <code>public/uploads/</code> in the archive; the import script's <code>--images-dir</code> copies them automatically and fills this in. Leave empty to hide the gallery.</p>
         </div>
         <div class="span-3">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px">
-            <label for="f-content" style="margin:0">复盘正文（Markdown）</label>
-            <label class="import-label" for="mdFile">导入 .md 文件<input id="mdFile" type="file" accept=".md,.markdown,text/markdown,text/plain" /></label>
+            <label for="f-content" style="margin:0">Review write-up (Markdown)</label>
+            <label class="import-label" for="mdFile">Import .md<input id="mdFile" type="file" accept=".md,.markdown,text/markdown,text/plain" /></label>
           </div>
-          <textarea id="f-content" class="textarea markdown-editor" placeholder="## 本次复盘&#10;&#10;写清楚完成情况、错题 / 卡点、时间分配和下次动作……">${escapeHtml(editing?.content_md ?? "")}</textarea>
-          <p class="hint">支持标题、表格、引用、列表、代码块；保存后自动生成右侧目录。</p>
+          <textarea id="f-content" class="textarea markdown-editor" placeholder="## Review&#10;&#10;What went well, where you got stuck, how you spent the time, and what to do next...">${escapeHtml(editing?.content_md ?? "")}</textarea>
+          <p class="hint">Headings, tables, quotes, lists, and code blocks are supported; the sidebar outline is generated on save.</p>
         </div>
       </div>
       <p class="form-error" id="formError" role="alert"></p>
       <div class="form-actions">
-        <button type="submit" class="btn btn-primary" id="saveBtn">${editing ? "保存修改" : "保存复盘"}</button>
-        ${editing ? `<a class="btn" href="/review/${editing.id}" data-link>查看详情</a>` : ""}
-        <a class="btn btn-ghost" href="/admin" data-link>取消</a>
+        <button type="submit" class="btn btn-primary" id="saveBtn">${editing ? "Save changes" : "Save review"}</button>
+        ${editing ? `<a class="btn" href="/review/${editing.id}" data-link>View details</a>` : ""}
+        <a class="btn btn-ghost" href="/admin" data-link>Cancel</a>
         <span class="spacer"></span>
-        ${editing ? `<button type="button" class="btn btn-danger" id="deleteBtn">删除这份复盘</button>` : ""}
+        ${editing ? `<button type="button" class="btn btn-danger" id="deleteBtn">Delete this review</button>` : ""}
       </div>
     </form>
     <datalist id="subjectOptions">
-      <option value="数学"></option><option value="语文"></option><option value="英语"></option>
-      <option value="物理"></option><option value="化学"></option><option value="生物"></option>
-      <option value="政治"></option><option value="历史"></option><option value="地理"></option>
+      <option value="Mathematics"></option><option value="Chinese"></option><option value="English"></option>
+      <option value="Physics"></option><option value="Chemistry"></option><option value="Biology"></option>
+      <option value="Politics"></option><option value="History"></option><option value="Geography"></option>
     </datalist>
     <datalist id="typeOptions">
-      <option value="周测"></option><option value="周末作业"></option><option value="日常作业"></option>
-      <option value="课后作业"></option><option value="课堂练习"></option><option value="月考"></option>
-      <option value="期中"></option><option value="期末"></option><option value="假期作业"></option>
-      <option value="专题训练"></option><option value="限时训练"></option><option value="项目 / 实践作业"></option>
-      <option value="其他"></option>
+      <option value="Quiz"></option><option value="Weekend assignment"></option><option value="Daily homework"></option>
+      <option value="After-class assignment"></option><option value="Classwork"></option><option value="Monthly exam"></option>
+      <option value="Midterm"></option><option value="Final"></option><option value="Holiday assignment"></option>
+      <option value="Topic practice"></option><option value="Timed practice"></option><option value="Project / Practical assignment"></option>
+      <option value="Other"></option>
     </datalist>
   </section>`;
 }
@@ -1203,12 +1236,12 @@ function adminListHtml(editing) {
       const meta = [formatDate(review.date), review.subject, review.paper_type, review.score !== null ? scoreText(review) : ""]
         .filter(Boolean)
         .join(" · ");
-      const editingMark = editing && editing.id === review.id ? `<span class="chip chip-tag">编辑中</span>` : "";
+      const editingMark = editing && editing.id === review.id ? `<span class="chip chip-tag">Editing</span>` : "";
       const actions = canEdit
-        ? `<a class="btn btn-sm btn-ghost" href="/review/${review.id}" data-link>查看</a>
-           <a class="btn btn-sm" href="/admin?edit=${review.id}" data-link>编辑</a>
-           <button type="button" class="btn btn-sm btn-danger" data-action="delete-review" data-id="${review.id}">删除</button>`
-        : `<a class="btn btn-sm btn-ghost" href="/review/${review.id}" data-link>查看</a>`;
+        ? `<a class="btn btn-sm btn-ghost" href="/review/${review.id}" data-link>View</a>
+           <a class="btn btn-sm" href="/admin?edit=${review.id}" data-link>Edit</a>
+           <button type="button" class="btn btn-sm btn-danger" data-action="delete-review" data-id="${review.id}">Delete</button>`
+        : `<a class="btn btn-sm btn-ghost" href="/review/${review.id}" data-link>View</a>`;
       return `<div class="admin-row">
         <div class="admin-row-main">
           <span class="admin-row-title">${escapeHtml(review.title)} ${editingMark}</span>
@@ -1219,12 +1252,12 @@ function adminListHtml(editing) {
     })
     .join("");
   return `<section class="card card-pad">
-    <h2>已归档复盘 <span style="color:var(--muted);font-size:.78rem;font-family:var(--sans);font-weight:500">${state.reviews.length} 份</span></h2>
-    <div class="admin-list">${rows || `<div class="admin-empty">还没有复盘，先添加第一份吧。</div>`}</div>
+    <h2>Archived reviews <span style="color:var(--muted);font-size:.78rem;font-family:var(--sans);font-weight:500">${state.reviews.length} ${state.reviews.length === 1 ? "review" : "reviews"}</span></h2>
+    <div class="admin-list">${rows || `<div class="admin-empty">No reviews yet. Add the first one.</div>`}</div>
   </section>`;
 }
 
-function readReviewForm(form) {
+function readReviewForm(form, existingImages = []) {
   const value = (selector) => form.querySelector(selector)?.value ?? "";
   const numberOrNull = (selector) => {
     const raw = value(selector).trim();
@@ -1240,16 +1273,21 @@ function readReviewForm(form) {
     duration_min: numberOrNull("#f-duration"),
     summary: value("#f-summary").trim(),
     tags: value("#f-tags").trim(),
-    images: value("#f-images")
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map((line) => {
-        const index = line.indexOf("|");
-        return index >= 0
-          ? { src: line.slice(0, index).trim(), caption: line.slice(index + 1).trim() }
-          : { src: line, caption: "" };
-      }),
+    images: (() => {
+      const previous = new Map((existingImages || []).map((image) => [image.src, image]));
+      return value("#f-images")
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => {
+          const index = line.indexOf("|");
+          const parsed = index >= 0
+            ? { src: line.slice(0, index).trim(), caption: line.slice(index + 1).trim() }
+            : { src: line, caption: "" };
+          const old = previous.get(parsed.src);
+          return old && old.notes ? { ...parsed, notes: old.notes } : parsed;
+        });
+    })(),
     content_md: value("#f-content"),
   };
 }
@@ -1264,20 +1302,20 @@ function bindAdminListActions() {
     button.addEventListener("click", async () => {
       const id = Number(button.dataset.id);
       const review = state.reviews.find((item) => item.id === id);
-      if (!window.confirm(`确定删除《${review?.title || "这份复盘"}》吗？此操作不可恢复。`)) return;
+      if (!window.confirm(`Delete "${review?.title || "this review"}"? This cannot be undone.`)) return;
       button.disabled = true;
       try {
         await api(`/api/reviews/${id}`, { method: "DELETE" });
         state.currentReview = null;
         await loadReviews();
-        toast("已删除这份复盘");
+        toast("Review deleted");
         if (new URLSearchParams(location.search).get("edit") === String(id)) {
           history.replaceState(null, "", "/admin");
         }
         await render();
       } catch (error) {
         if (await handleAuthError(error)) return;
-        toast(error.message || "删除失败", "error");
+        toast(error.message || "Delete failed", "error");
         button.disabled = false;
       }
     });
@@ -1294,7 +1332,7 @@ function bindAdminForm(editing) {
     const file = fileInput.files?.[0];
     if (!file) return;
     if (file.size > 600_000) {
-      if (errorElement) errorElement.textContent = "文件过大，正文请控制在 500,000 字符以内。";
+      if (errorElement) errorElement.textContent = "File too large. Keep the write-up under 500,000 characters.";
       fileInput.value = "";
       return;
     }
@@ -1308,7 +1346,7 @@ function bindAdminForm(editing) {
       titleField.value = titleMatch ? titleMatch[1].trim() : file.name.replace(/\.(md|markdown|txt)$/i, "");
     }
     if (errorElement) errorElement.textContent = "";
-    toast("已导入正文，可以继续修改");
+    toast("Write-up imported. You can keep editing.");
     fileInput.value = "";
   });
 
@@ -1318,9 +1356,9 @@ function bindAdminForm(editing) {
     const button = document.getElementById("saveBtn");
     const originalText = button.textContent;
     button.disabled = true;
-    button.textContent = "保存中…";
+    button.textContent = "Saving...";
     try {
-      const payload = readReviewForm(form);
+      const payload = readReviewForm(form, editing?.images || []);
       const data = editing
         ? await api(`/api/reviews/${editing.id}`, { method: "PUT", body: JSON.stringify(payload) })
         : await api("/api/reviews", { method: "POST", body: JSON.stringify(payload) });
@@ -1331,12 +1369,12 @@ function bindAdminForm(editing) {
         // 保存已经成功；列表刷新失败不阻塞跳转。
       }
       replaceUrl(`/review/${data.item.id}`);
-      toast(editing ? "修改已保存" : "复盘已归档");
+      toast(editing ? "Changes saved" : "Review archived");
       await render();
       window.scrollTo(0, 0);
     } catch (error) {
       if (await handleAuthError(error)) return;
-      if (errorElement) errorElement.textContent = error.message || "保存失败";
+      if (errorElement) errorElement.textContent = error.message || "Save failed";
       button.disabled = false;
       button.textContent = originalText;
     }
@@ -1345,18 +1383,18 @@ function bindAdminForm(editing) {
   const deleteButton = document.getElementById("deleteBtn");
   deleteButton?.addEventListener("click", async () => {
     if (!editing) return;
-    if (!window.confirm(`确定删除《${editing.title}》吗？此操作不可恢复。`)) return;
+    if (!window.confirm(`Delete "${editing.title}"? This cannot be undone.`)) return;
     deleteButton.disabled = true;
     try {
       await api(`/api/reviews/${editing.id}`, { method: "DELETE" });
       state.currentReview = null;
       await loadReviews();
-      toast("已删除这份复盘");
+      toast("Review deleted");
       replaceUrl("/admin");
       await render();
     } catch (error) {
       if (await handleAuthError(error)) return;
-      if (errorElement) errorElement.textContent = error.message || "删除失败";
+      if (errorElement) errorElement.textContent = error.message || "Delete failed";
       deleteButton.disabled = false;
     }
   });
@@ -1367,13 +1405,13 @@ function renderAdminHtml(editing) {
   const head = `<div class="admin-head">
     <div>
       <p class="eyebrow">Manage Archive</p>
-      <h1>管理复盘</h1>
-      <p>${canEdit ? "新增、修改或删除复盘。正文使用 Markdown，保存后会自动生成目录。" : "查看归档列表。"}</p>
+      <h1>Manage reviews</h1>
+      <p>${canEdit ? "Add, edit, or delete reviews. Write-ups use Markdown and get an automatic outline on save." : "View the archive list."}</p>
     </div>
   </div>`;
   const notice = canEdit
     ? ""
-    : `<div class="notice"><div><strong>当前是只读模式。</strong> 这个站点还没有设置访问口令（<code>ACCESS_PASSWORD</code>），所以可以公开浏览，但新增、修改和删除入口已关闭。部署者在 Cloudflare Worker 的变量或机密里设置 <code>ACCESS_PASSWORD</code> 后，重新打开本页即可登录录入。</div></div>`;
+    : `<div class="notice"><div><strong>Read-only mode.</strong> This site has no access password (<code>ACCESS_PASSWORD</code>) set, so it is publicly readable and add/edit/delete are disabled. The deployer can set <code>ACCESS_PASSWORD</code> in Cloudflare Worker variables or secrets, then reopen this page to sign in.</div></div>`;
   if (!canEdit) {
     app.innerHTML = `${head}${notice}${adminListHtml(editing)}`;
     bindAdminListActions();
@@ -1396,11 +1434,11 @@ async function renderAdmin(route, token) {
       if (token !== renderSeq) return;
       if (await handleAuthError(error)) return;
       if (error.status === 404) {
-        toast("要编辑的复盘不存在", "error");
+        toast("The review to edit does not exist", "error");
       replaceUrl("/admin");
         editing = null;
       } else {
-        app.innerHTML = `<div class="empty-state"><div class="empty-mark">!</div><h2>编辑器打不开</h2><p>${escapeHtml(error.message || "读取失败")}</p><a class="btn" href="/admin" data-link>返回管理页</a></div>`;
+        app.innerHTML = `<div class="empty-state"><div class="empty-mark">!</div><h2>Editor could not open</h2><p>${escapeHtml(error.message || "Failed to load")}</p><a class="btn" href="/admin" data-link>Back to manage</a></div>`;
         return;
       }
     }
@@ -1411,12 +1449,12 @@ async function renderAdmin(route, token) {
 /* ---------- Error / boot ---------- */
 
 function renderNotFound() {
-  app.innerHTML = `<div class="empty-state"><div class="empty-mark">?</div><h2>这一页不存在</h2><p>可能是链接写错了，或者这份复盘已经被删除。</p><a class="btn btn-primary" href="/" data-link>回到首页</a></div>`;
+  app.innerHTML = `<div class="empty-state"><div class="empty-mark">?</div><h2>Page not found</h2><p>The link may be wrong, or this review has been deleted.</p><a class="btn btn-primary" href="/" data-link>Back to home</a></div>`;
 }
 
 function renderError() {
-  const message = state.error?.message || "未知错误";
-  app.innerHTML = `<div class="empty-state"><div class="empty-mark">!</div><h2>档案暂时打不开</h2><p>${escapeHtml(message)}</p><button type="button" class="btn" id="retryBtn">重试</button></div>`;
+  const message = state.error?.message || "Unknown error";
+  app.innerHTML = `<div class="empty-state"><div class="empty-mark">!</div><h2>Archive unavailable</h2><p>${escapeHtml(message)}</p><button type="button" class="btn" id="retryBtn">Retry</button></div>`;
   document.getElementById("retryBtn")?.addEventListener("click", () => void boot());
 }
 
@@ -1435,7 +1473,7 @@ async function render() {
     return;
   }
   if (!state.loaded) {
-    app.innerHTML = `<div class="loading-panel"><span class="spinner" aria-hidden="true"></span><p>正在打开你的复盘档案…</p></div>`;
+    app.innerHTML = `<div class="loading-panel"><span class="spinner" aria-hidden="true"></span><p>Opening your review archive...</p></div>`;
     return;
   }
 

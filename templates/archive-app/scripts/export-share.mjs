@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 把一个本地复盘库导出为「单文件、只读、可离线打开」的分享版 HTML。
+ * Export a local review archive as a single-file, read-only, offline HTML share。
  *
  * 用法：
  *   node scripts/export-share.mjs --url http://127.0.0.1:8787 --out ../share
@@ -9,8 +9,8 @@
  * 说明：
  * - 未设 ACCESS_PASSWORD 的本地站点直接导出。
  * - 设了口令时用 --password 登录后导出；口令不会写入分享文件。
- * - 分享版包含：全部复盘列表、每份完整 Markdown 正文、筛选搜索、目录、打印样式。
- * - 分享版没有任何写接口：管理入口隐藏，所有写操作返回 READ_ONLY。
+ * - The share contains every review, full Markdown write-ups, search/filter, outline, and print styles.
+ * - The share has no write API: manage entry is hidden and every write returns READ_ONLY.
  * - 材料图片画廊（images 字段）会内嵌为 data URL，单文件即可显示。
  * - Markdown 里如果引用 `./uploads/...` 或 `/uploads/...`，导出时会把 public/uploads/ 一起复制进 share/uploads/。
  */
@@ -34,7 +34,7 @@ function parseArgs(argv) {
       continue;
     }
     const value = argv[i + 1];
-    if (value === undefined || value.startsWith("--")) throw new Error(`参数 ${arg} 缺少值`);
+    if (value === undefined || value.startsWith("--")) throw new Error(`Missing value for argument ${arg}`);
     args[key] = value;
     i += 1;
   }
@@ -43,7 +43,7 @@ function parseArgs(argv) {
 
 const args = parseArgs(process.argv.slice(2));
 if (args.help) {
-  console.log("用法：node scripts/export-share.mjs [--url http://127.0.0.1:8787] [--out share] [--password 口令] [--allow-empty]");
+  console.log("Usage: node scripts/export-share.mjs [--url http://127.0.0.1:8787] [--out share] [--password PASSWORD] [--allow-empty]");
   process.exit(0);
 }
 
@@ -62,7 +62,7 @@ async function request(pathname, options = {}) {
     data = null;
   }
   if (!response.ok) {
-    throw new Error(`${options.method || "GET"} ${pathname} 失败（${response.status}）：${data?.error || "未知错误"}`);
+    throw new Error(`${options.method || "GET"} ${pathname} failed (${response.status}): ${data?.error || "Unknown error"}`);
   }
   return { data, response };
 }
@@ -71,7 +71,7 @@ async function loginIfNeeded() {
   const { data: status } = await request("/api/auth/status");
   if (!status.authRequired) return;
   if (!args.password) {
-    throw new Error("这个复盘库设置了 ACCESS_PASSWORD；请追加 --password \"你的口令\" 后再导出。");
+    throw new Error("This archive is protected by ACCESS_PASSWORD. Pass --password \"your password\" to export.");
   }
   const { response } = await request("/api/auth/login", {
     method: "POST",
@@ -79,7 +79,7 @@ async function loginIfNeeded() {
   });
   const setCookie = response.headers.getSetCookie?.() || [];
   const session = setCookie.find((value) => value.startsWith("paper_session="));
-  if (!session) throw new Error("登录成功但没有拿到会话 Cookie，导出中止。");
+  if (!session) throw new Error("Login succeeded but no session cookie was returned; export aborted.");
   cookie = session.split(";")[0];
 }
 
@@ -102,16 +102,22 @@ async function main() {
         if (!src || /^data:/i.test(src)) return image;
         const target = src.startsWith("/uploads/") ? `${base}${src}` : src;
         const response = await fetch(target);
-        if (!response.ok) throw new Error(`下载画廊图片失败（${response.status}）：${src}`);
+        if (!response.ok) throw new Error(`Failed to download gallery image (${response.status}): ${src}`);
         const type = response.headers.get("content-type") || "image/jpeg";
         const buffer = Buffer.from(await response.arrayBuffer());
-        return { ...image, src: `data:${type};base64,${buffer.toString("base64")}` };
+        let fullSrc = "";
+        if (src.startsWith("/uploads/") && /\.(jpe?g)$/i.test(src)) {
+          const fullPath = src.replace(/\.(jpe?g)$/i, "-full.jpg");
+          const fullFile = path.join(publicDir, fullPath.slice(1));
+          if (fs.existsSync(fullFile)) fullSrc = `.${fullPath}`;
+        }
+        return { ...image, src: `data:${type};base64,${buffer.toString("base64")}`, ...(fullSrc ? { fullSrc } : {}) };
       }));
     }
     items.push(item);
   }
   if (!items.length && !args.allowEmpty) {
-    throw new Error("复盘库目前是空的，没有可分享的内容。先导入至少一份复盘，或加 --allow-empty。");
+    throw new Error("The archive is empty. Import at least one review, or pass --allow-empty.");
   }
   items.sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.id - a.id);
 
@@ -151,15 +157,15 @@ async function main() {
 
   let html = fs.readFileSync(path.join(publicDir, "index.html"), "utf8");
   html = html
-    .replace(/<title>[\s\S]*?<\/title>/, "<title>复盘集 · 只读分享版</title>")
-    .replace(/<meta name="description"[^>]*>/, '<meta name="description" content="个人学习复盘档案的只读分享版。" />')
+    .replace(/<title>[\s\S]*?<\/title>/, "<title>Review Archive · Read-only Share</title>")
+    .replace(/<meta name="description"[^>]*>/, '<meta name="description" content="A read-only share of a personal study review archive." />')
     .replace(/<link rel="icon"[^>]*>/, `<link rel="icon" type="image/svg+xml" href="${faviconUri}" />`)
     .replace(/<link rel="stylesheet"[^>]*>/, `<style>\n${css}\n</style>`)
     .replace(
       /<script type="module" src="(?:\.\/|\/)app\.js"><\/script>/,
       () => `<script>\nwindow.__ARCHIVE_STATIC__ = true;\nwindow.__ARCHIVE_DATA__ = ${safeData};\n</script>\n    <script>\n${js.replace(/<\/script/gi, "<\\/script")}\n</script>`,
     );
-  if (!html.includes("window.__ARCHIVE_STATIC__")) throw new Error("生成分享版失败：未能注入静态数据脚本。");
+  if (!html.includes("window.__ARCHIVE_STATIC__")) throw new Error("Share build failed: could not inject the static data script.");
   fs.writeFileSync(path.join(outDir, "index.html"), html, "utf8");
 
   // 复制可选上传资源（Markdown 里的图片/附件）。
@@ -169,24 +175,24 @@ async function main() {
   }
 
   fs.writeFileSync(
-    path.join(outDir, "使用说明.txt"),
+    path.join(outDir, "README.txt"),
     [
-      "复盘集 · 只读分享版",
+      "Review Archive · Read-only Share",
       "",
-      "1. 双击 index.html 即可用浏览器打开；无需联网，也无需服务器。",
-      "2. 这是完整的只读版本：包含全部复盘、成绩/用时/标签、每份复盘的全部正文。",
-      "3. 没有管理入口，也不能修改任何内容。",
-      `4. 导出时间：${new Date().toLocaleString("zh-CN")}`,
-      "5. 材料图片画廊已内嵌在 index.html 里；如果正文 Markdown 里还有图片，请把整个分享文件夹一起发给对方。",
+      "1. Double-click index.html to open it in any browser. No network or server is required.",
+      "2. This is the complete read-only edition: all reviews, scores/time/tags, and every full write-up.",
+      "3. There is no manage entry and nothing can be edited.",
+      `4. Exported: ${new Date().toLocaleString("en-US")}`,
+      "5. The materials gallery is embedded in index.html. If write-ups reference additional images, send the whole share folder.",
       "",
-      "重新导出：在本地复盘库里运行 node scripts/export-share.mjs --out share",
+      "Re-export: run node scripts/export-share.mjs --out share in the local archive project.",
     ].join("\n"),
     "utf8",
   );
 
   const bytes = fs.statSync(path.join(outDir, "index.html")).size;
-  console.log(`✅ 已导出自包含分享版：${path.join(outDir, "index.html")}`);
-  console.log(`   复盘 ${items.length} 份，HTML ${(bytes / 1024).toFixed(1)} KB，单文件可离线打开。`);
+  console.log(`✅ Self-contained share exported: ${path.join(outDir, "index.html")}`);
+  console.log(`   ${items.length} review${items.length === 1 ? "" : "s"}, ${(bytes / 1024).toFixed(1)} KB HTML, opens offline as a single file.`);
 }
 
 main().catch((error) => {
