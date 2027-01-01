@@ -78,6 +78,8 @@ node scripts/export-share.mjs --password "访问口令" --out share
 ### 图片/附件
 
 - **材料图片画廊**：存在 `images` 字段中的 `/uploads/...` 图片，导出时会被下载并转成 data URL 内嵌到 `share/index.html`。因此单发 `index.html` 也能离线看到画廊。
+- **高清放大（推荐）**：在每张缩略图同目录准备同名伴图 `*-full.jpg`（如 `01-exam-page-1.jpg` → `01-exam-page-1-full.jpg`，全尺寸、质量 92–95）。灯箱与“原图”按钮会自动优先加载 `fullSrc`，没有时按 `*-full.jpg` 约定寻找，再失败才回退缩略图。导出时脚本会把 `fullSrc` 写成 `./uploads/...`，因此在线部署或发送整个 `share/` 文件夹时高清图可用；单独发送 `index.html` 时仍能看缩略图，但无法取得高清伴图。
+- **为什么糊**：常见原因不是扫描件本身，而是展示图被压到 1600/2300px，在灯箱里被放大到 2–5 倍。先检查原图/批注页分辨率，再生成 `-full.jpg`；若原图本身只有千元级像素，应重新以 250–300 DPI 渲染或重拍，而不是做 AI 超分。
 - **正文图片**：把图片放在 `public/uploads/`，正文写 `![说明](./uploads/图.png)` 或 `/uploads/图.png`；导出脚本会复制 `public/uploads/` 并规范成 `./uploads/`。此类图片仍需把整个 `share/` 文件夹一起发送。
 
 ### 可选：把只读分享版发布到 Cloudflare Pages
