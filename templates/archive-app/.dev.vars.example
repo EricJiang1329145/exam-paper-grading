@@ -1,0 +1,4 @@
+# 本地开发用（复制为 .dev.vars；该文件已被 git 忽略）
+# 设置后：浏览、搜索需要输入口令；登录后可以新增 / 编辑 / 删除复盘。
+# 不设置：站点公开只读，管理页只能查看。
+ACCESS_PASSWORD=change-me-to-a-long-password

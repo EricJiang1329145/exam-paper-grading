@@ -1,0 +1,27 @@
+{
+  "name": "study-review-archive",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "个人学习复盘档案：全学科试卷、周测、作业与日常练习",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:local": "wrangler d1 migrations apply study-review-archive-db --local",
+    "db:remote": "wrangler d1 migrations apply study-review-archive-db --remote",
+    "typecheck": "tsc --noEmit",
+    "share": "node scripts/export-share.mjs",
+    "import": "node scripts/import-review.mjs",
+    "types": "wrangler types --include-runtime false"
+  },
+  "dependencies": {
+    "dompurify": "^3.5.3",
+    "marked": "^18.4.5"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "typescript": "^5.9.3",
+    "wrangler": "4.61.1",
+    "esbuild": "^0.27.0"
+  }
+}
